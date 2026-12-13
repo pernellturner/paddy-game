@@ -1,4 +1,4 @@
-# Paddy's Way Home — fresh start (movement only)
+# Paddy's Way Home — feel + combo test (branch `feel-combo`)
 
 A clean restart of Paddy's Way Home. This branch has no history from the old game.
 The live game on `main` is untouched.
@@ -13,6 +13,14 @@ Open `index.html` through any static file server (needed for ES modules), or use
 
 On a phone, turn it sideways. A stick is on the left; Attack and Jump are on the right, close enough for one thumb. A light push on the stick (about 15–55% of the way out) is a walk; a firm push (60% and beyond) is a run. Push the stick down to crouch. On a keyboard: arrows or WASD to run, hold Shift to walk, Down or S to crouch, Space / Up / W to jump, X / J / Z to swipe. Tap jump again in the air for a double jump. Let go early for a shorter jump. You can jump from a crouch. A second tap of Attack during the swipe recovery queues one more swipe.
 
+## Feel + combo test
+
+- Movement: snappy run, coyote time, jump buffer, short/long jumps, heavier falls, hold down in the air to fast-fall, double jump.
+- Dodge: keyboard C or L; on touch, a quick sideways flick of the stick (centre to edge in about 120ms). Ground roll, or a once-per-jump air dash.
+- Swipe combo (one button, timing-based): tap on the beat for Paw Swipe -> Rising Rake -> Pounce Finisher. Tap, pause, tap = Twirl Swipe. Tap, tap, pause, tap = Paw Flurry. Too early taps don't count; too late starts over. In the air: Air Swipe -> Air Rake -> Spin Slam, with a little hang. Hold swipe until the ring fills and let go = Sky Launcher.
+- Hit-freeze, screen shake, code-drawn slash arcs and sparks, combo counter with D/C/B/A/S style rank (top right).
+- Timing numbers live in `src/config.js` (MOVES, COMBO, DODGE, TOUCH).
+
 ## What's in this folder
 
 - `index.html` — page, layout, iPhone landscape / safe-area / rotate hint
@@ -20,7 +28,11 @@ On a phone, turn it sideways. A stick is on the left; Attack and Jump are on the
 - `src/config.js` — every movement and layout number, in one place
 - `src/scenes/BootScene.js` — loads the Paddy spritesheet
 - `src/scenes/TestLevel.js` — the test level, camera, collisions
-- `src/player/Paddy.js` — run, jump, double jump, coyote time, jump buffer, swipe
+- `src/player/Paddy.js` — run, jump, double jump, coyote time, jump buffer, drawing
+- `src/player/Combat.js` — the timing-based combo system
+- `src/player/Dodge.js` — dodge roll and air dash
+- `src/fx/HitFx.js` — slash arcs, sparks, afterimages, dust
+- `src/ui/StyleMeter.js` — combo counter and style rank
 - `src/input/TouchControls.js` — virtual stick, jump and attack buttons, keyboard
 - `src/targets/PracticeTarget.js` — stationary practice dummies that wobble when hit
 - `src/audio/Sfx.js` — tiny synthesised swipe whoosh and hit thump, unlocked on first tap

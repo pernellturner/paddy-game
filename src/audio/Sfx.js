@@ -1,4 +1,4 @@
-// Tiny synthesised swipe whoosh + hit thump. Nothing plays until the first
+// Tiny synthesised swipe whoosh, hit thump and rank-up chime. Nothing plays until the first
 // user tap or key, so iOS will actually allow the AudioContext to start.
 // Phaser's own audio stays off; this uses the Web Audio API directly.
 
@@ -52,7 +52,8 @@ function noiseBuffer(c, dur) {
   return buf;
 }
 
-export function whoosh() {
+/** Swipe whoosh. pitch > 1 = higher and snappier, vol = loudness. */
+export function whoosh(pitch = 1, vol = 1) {
   if (!unlocked) return;
   const c = ctx();
   if (!c || c.state !== 'running') return;
@@ -62,12 +63,12 @@ export function whoosh() {
   src.buffer = noiseBuffer(c, dur);
   const bp = c.createBiquadFilter();
   bp.type = 'bandpass';
-  bp.frequency.setValueAtTime(420, t0);
-  bp.frequency.exponentialRampToValueAtTime(2400, t0 + dur);
+  bp.frequency.setValueAtTime(420 * pitch, t0);
+  bp.frequency.exponentialRampToValueAtTime(2400 * pitch, t0 + dur);
   bp.Q.value = 0.85;
   const g = c.createGain();
   g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(0.32, t0 + 0.018);
+  g.gain.exponentialRampToValueAtTime(0.32 * vol, t0 + 0.018);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   src.connect(bp);
   bp.connect(g);
@@ -77,23 +78,24 @@ export function whoosh() {
   Sfx.whooshCount += 1;
 }
 
-export function thump() {
+/** Hit thump. heavy = deeper and louder (finishers). */
+export function thump(heavy = false) {
   if (!unlocked) return;
   const c = ctx();
   if (!c || c.state !== 'running') return;
   const t0 = c.currentTime;
   const osc = c.createOscillator();
   osc.type = 'sine';
-  osc.frequency.setValueAtTime(150, t0);
-  osc.frequency.exponentialRampToValueAtTime(52, t0 + 0.1);
+  osc.frequency.setValueAtTime(heavy ? 120 : 160, t0);
+  osc.frequency.exponentialRampToValueAtTime(heavy ? 40 : 58, t0 + (heavy ? 0.16 : 0.1));
   const og = c.createGain();
   og.gain.setValueAtTime(0.0001, t0);
-  og.gain.exponentialRampToValueAtTime(0.45, t0 + 0.008);
-  og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.1);
+  og.gain.exponentialRampToValueAtTime(heavy ? 0.6 : 0.45, t0 + 0.008);
+  og.gain.exponentialRampToValueAtTime(0.0001, t0 + (heavy ? 0.17 : 0.1));
   osc.connect(og);
   og.connect(master);
   osc.start(t0);
-  osc.stop(t0 + 0.12);
+  osc.stop(t0 + 0.2);
 
   const src = c.createBufferSource();
   src.buffer = noiseBuffer(c, 0.05);
@@ -110,4 +112,46 @@ export function thump() {
   src.start(t0);
   src.stop(t0 + 0.06);
   Sfx.thumpCount += 1;
+}
+
+/** A tiny two-note chime when the style rank goes up. */
+export function chime() {
+  if (!unlocked) return;
+  const c = ctx();
+  if (!c || c.state !== 'running') return;
+  const t0 = c.currentTime;
+  [880, 1320].forEach((f, i) => {
+    const o = c.createOscillator();
+    o.type = 'triangle';
+    o.frequency.value = f;
+    const g = c.createGain();
+    const st = t0 + i * 0.06;
+    g.gain.setValueAtTime(0.0001, st);
+    g.gain.exponentialRampToValueAtTime(0.12, st + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, st + 0.18);
+    o.connect(g);
+    g.connect(master);
+    o.start(st);
+    o.stop(st + 0.2);
+  });
+}
+
+/** A short bright click when a tap lands on the beat (higher for a pause branch). */
+export function tick(branch = false) {
+  if (!unlocked) return;
+  const c = ctx();
+  if (!c || c.state !== 'running') return;
+  const t0 = c.currentTime;
+  const o = c.createOscillator();
+  o.type = 'square';
+  o.frequency.setValueAtTime(branch ? 1760 : 1320, t0);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(0.07, t0 + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.05);
+  o.connect(g);
+  g.connect(master);
+  o.start(t0);
+  o.stop(t0 + 0.06);
+  Sfx.tickCount = (Sfx.tickCount || 0) + 1;
 }

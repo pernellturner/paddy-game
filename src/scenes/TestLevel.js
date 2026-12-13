@@ -1,8 +1,10 @@
-import { WORLD, PLATFORMS, MOVE, CAMERA, ATTACK } from '../config.js';
+import { WORLD, PLATFORMS, MOVE, CAMERA, COMBO } from '../config.js';
 import { PracticeTarget, overlaps } from '../targets/PracticeTarget.js';
 import { Paddy } from '../player/Paddy.js';
 import { InputState, hookKeyboard, mountTouchControls, gaitFromStick } from '../input/TouchControls.js';
-import { Sfx, thump } from '../audio/Sfx.js';
+import { Sfx, thump, chime } from '../audio/Sfx.js';
+import { hitSpark, dust } from '../fx/HitFx.js';
+import { StyleMeter } from '../ui/StyleMeter.js';
 
 export class TestLevel extends Phaser.Scene {
   constructor() {
@@ -45,9 +47,15 @@ export class TestLevel extends Phaser.Scene {
     mountTouchControls(this.inputState);
 
     this._hitStopLeft = 0;
-    this._frozenVx = 0;
-    this._frozenVy = 0;
+    this._frozenTargets = [];
     this._shakeUntil = 0;
+    this.clock = 0; // game time; it stops while a hit freezes the action
+    this.meter = new StyleMeter();
+    this._lastRank = 0;
+    this.events.on('target-landed', (t, bounced) => {
+      dust(this, t.x, t.bottom, 0, bounced ? 6 : 4);
+      if (!bounced) this.cameras.main.shake(60, 0.002);
+    });
     this._exposeDebug();
   }
 
@@ -98,7 +106,7 @@ export class TestLevel extends Phaser.Scene {
       strokeThickness: 4,
     }).setOrigin(0, 0).setDepth(1);
 
-    this.add.text(180, 90, 'Run, jump, and swipe.', {
+    this.add.text(180, 90, 'Tap swipe to combo. Hold, let go to launch. Flick the stick to roll.', {
       fontFamily: 'system-ui, -apple-system, Segoe UI, sans-serif',
       fontSize: '14px',
       color: '#2c4c5c',
@@ -167,14 +175,12 @@ export class TestLevel extends Phaser.Scene {
         this.paddy.visSY = 1;
         this.paddy.gait = 'idle';
         this.paddy.walkLeadUntil = 0;
-        this.paddy.attacking = false;
-        this.paddy.attackAir = false;
-        this.paddy.attackPhase = null;
-        this.paddy.attackQueued = false;
-        this.paddy._lungeActive = false;
-        this.paddy._lungeMoved = 0;
-        this.paddy._lungeVxApplied = 0;
-        this._hitStopLeft = 0;
+        this.paddy.combat.clear();
+        this.paddy.combat.holdFrom = null;
+        this.paddy.combat.pending = null;
+        this.paddy.combat.lastKey = null;
+        this.paddy.dodge.active = false;
+        this._endHitStop();
         this.paddy._setCrouching(false);
         this.paddy._play('idle', false);
       },
@@ -188,32 +194,54 @@ export class TestLevel extends Phaser.Scene {
         y: this.cameras.main.scrollY,
       }),
       gaitFromStick,
-      targets: () => this.targets.map((t) => ({ x: t.x, y: t.y, w: t.w, h: t.h, kind: t.kind, hitUntil: t.hitUntil, cx: t.container.x, angle: t.container.angle, flash: t.flash.alpha })),
+      targets: () => this.targets.map((t) => t.debugState()),
+      style: () => this.meter.state(),
+      clock: () => this.clock,
+      flicks: () => this.inputState.flickCount || 0,
       sfx: () => ({ unlocked: Sfx.unlocked, whoosh: Sfx.whooshCount, thump: Sfx.thumpCount }),
       hitStopLeft: () => this._hitStopLeft,
       isShaking: () => this.time.now < this._shakeUntil,
     };
   }
 
-  _resolveHits(time) {
+  _resolveHits() {
     const hb = this.paddy.getHitbox();
     if (!hb) return;
-    let connected = false;
+    const combat = this.paddy.combat;
+    const move = combat.hitInfo();
+    const dir = this.paddy.facing;
+    const hitNow = [];
     for (const target of this.targets) {
-      if (overlaps(hb, target.getBounds())) {
-        if (target.hit(time, this.paddy.facing)) connected = true;
-      }
+      const tb = target.getBounds();
+      if (!overlaps(hb, tb)) continue;
+      const res = target.hit(combat.serial, move, dir);
+      if (!res) continue;
+      hitNow.push(target);
+      // Spark where the swipe and the target overlap.
+      const x = (Math.max(hb.x, tb.x) + Math.min(hb.x + hb.w, tb.x + tb.w)) / 2;
+      const y = (Math.max(hb.y, tb.y) + Math.min(hb.y + hb.h, tb.y + tb.h)) / 2;
+      hitSpark(this, x, y, dir, !!move.heavy);
+      const pts = move.style * (combat.nice ? COMBO.niceStyleBonus : 1);
+      this.meter.addHit(this.clock, combat.key, pts, res.airborne);
     }
-    if (connected) {
-      if (this._hitStopLeft <= 0) {
-        this._hitStopLeft = ATTACK.hitStop;
-        this._frozenVx = this.paddy.sprite.body.velocity.x;
-        this._frozenVy = this.paddy.sprite.body.velocity.y;
-      }
-      this.cameras.main.shake(ATTACK.shakeDuration, ATTACK.shakeIntensity);
-      this._shakeUntil = time + ATTACK.shakeDuration;
-      thump();
-    }
+    if (!hitNow.length) return;
+    thump(!!move.heavy);
+    const rank = this.meter.rank();
+    if (rank > this._lastRank) chime();
+    this._lastRank = rank;
+    // Hit-freeze: everything that was hit (and Paddy) holds still for a beat.
+    this._hitStopLeft = Math.max(this._hitStopLeft, move.hitStop);
+    this._frozenTargets = hitNow;
+    this.physics.world.pause();
+    this.cameras.main.shake(move.shakeTime, move.shake);
+    this._shakeUntil = this.time.now + move.shakeTime;
+  }
+
+  _endHitStop() {
+    this._hitStopLeft = 0;
+    for (const t of this._frozenTargets) t.jitter(false);
+    this._frozenTargets = [];
+    if (this.physics.world.isPaused) this.physics.world.resume();
   }
 
   _drawHitbox() {
@@ -227,33 +255,36 @@ export class TestLevel extends Phaser.Scene {
     this._hitboxGfx.strokeRect(hb.x, hb.y, hb.w, hb.h);
   }
 
+  _log(extra) {
+    if (!this._paddyLogging) return;
+    const s = this.paddy.getState();
+    s.t = this.clock;
+    Object.assign(s, extra);
+    this._paddyLog.push(s);
+  }
+
   update(time, delta) {
     if (!this.paddy) return;
     this.inputState.sync();
     if (this._hitStopLeft > 0) {
+      // Frozen on a hit: only the hit targets shiver.
       this._hitStopLeft -= delta;
-      this.paddy.sprite.body.setVelocity(this._frozenVx, this._frozenVy);
+      this.paddy.combat.frozen += delta;
+      for (const t of this._frozenTargets) t.jitter(true);
+      if (this._hitStopLeft <= 0) this._endHitStop();
       this._drawHitbox();
-      if (this._paddyLogging) {
-        const s = this.paddy.getState();
-        s.t = time;
-        s.dt = delta;
-        s.hitStop = true;
-        s.flipX = this.paddy.sprite.flipX;
-        this._paddyLog.push(s);
-      }
+      this._log({ hitStop: true });
       return;
     }
-    this.paddy.update(time, delta, this.inputState);
-    this._resolveHits(time);
+    const step = Math.min(delta, 50);
+    this.clock += step;
+    const dt = step / 1000;
+    this.paddy.update(this.clock, step, this.inputState);
+    for (const t of this.targets) t.update(dt);
+    this._resolveHits();
+    this.meter.update(this.clock, dt);
     this._drawHitbox();
-    if (this._paddyLogging) {
-      const s = this.paddy.getState();
-      s.t = time;
-      s.dt = delta;
-      s.flipX = this.paddy.sprite.flipX;
-      this._paddyLog.push(s);
-    }
+    this._log({});
 
     // Soft respawn if he somehow drops out of the world.
     if (this.paddy.sprite.y > WORLD.height + 80) {
@@ -262,4 +293,3 @@ export class TestLevel extends Phaser.Scene {
     }
   }
 }
-

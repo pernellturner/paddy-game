@@ -9,7 +9,9 @@ import { TOUCH } from '../config.js';
  *   0.60 and above = run
  *   a clearly downward hold (0.45, more down than sideways) = crouch
  *
- * Keyboard: arrows / WASD run, hold Shift to walk, Down / S to crouch.
+ * Keyboard: arrows / WASD run, hold Shift to walk, Down / S to crouch,
+ * Space / Up / W jump, X / J / Z swipe (hold then let go = launcher),
+ * C / L dodge roll. On touch, a quick sideways flick of the stick rolls.
  * moveX is the facing direction (-1, 0, 1). gait is 'idle' | 'walk' | 'run'.
  */
 export class InputState {
@@ -22,6 +24,10 @@ export class InputState {
     this.jumpHeld = false;
     this._jumpQueued = false;
     this._attackQueued = false;
+    this._dodgeQueued = false;
+    this.attackHeld = false;
+    this._keyAttack = 0; // how many attack keys are down
+    this._touchAttack = false;
     this._touchMoveX = 0;
     this._touchGait = 'idle';
     this._touchCrouch = false;
@@ -59,6 +65,18 @@ export class InputState {
     return false;
   }
 
+  queueDodge() {
+    this._dodgeQueued = true;
+  }
+
+  consumeDodgePress() {
+    if (this._dodgeQueued) {
+      this._dodgeQueued = false;
+      return true;
+    }
+    return false;
+  }
+
   sync() {
     if (this._touchActive) {
       this.crouch = this._touchCrouch;
@@ -72,6 +90,7 @@ export class InputState {
     this.left = this.moveX < 0;
     this.right = this.moveX > 0;
     this.jumpHeld = this._keyJump || this._touchJump;
+    this.attackHeld = this._keyAttack > 0 || this._touchAttack;
   }
 }
 
@@ -92,6 +111,11 @@ export function hookKeyboard(scene, input) {
   const xKey = kb.addKey('X', true, false);
   const jKey = kb.addKey('J', true, false);
   const zKey = kb.addKey('Z', true, false);
+  const cKey = kb.addKey('C', true, false);
+  const lKey = kb.addKey('L', true, false);
+
+  // Holding a key makes the computer repeat it; only the first press counts.
+  const fresh = (fn) => (key, event) => { if (!(event && event.repeat)) fn(); };
 
   const onJumpDown = () => {
     input._keyJump = true;
@@ -101,22 +125,26 @@ export function hookKeyboard(scene, input) {
     input._keyJump = false;
   };
 
-  up.on('down', onJumpDown);
-  w.on('down', onJumpDown);
-  space.on('down', onJumpDown);
+  up.on('down', fresh(onJumpDown));
+  w.on('down', fresh(onJumpDown));
+  space.on('down', fresh(onJumpDown));
   up.on('up', onJumpUp);
   w.on('up', onJumpUp);
   space.on('up', onJumpUp);
 
-  const onAttackDown = () => input.queueAttack();
-  xKey.on('down', onAttackDown);
-  jKey.on('down', onAttackDown);
-  zKey.on('down', onAttackDown);
+  const attackKeys = [xKey, jKey, zKey];
+  for (const k of attackKeys) {
+    k.on('down', fresh(() => input.queueAttack()));
+  }
+  const onDodgeDown = fresh(() => input.queueDodge());
+  cKey.on('down', onDodgeDown);
+  lKey.on('down', onDodgeDown);
 
   scene.events.on('update', () => {
     const l = left.isDown || a.isDown;
     const r = right.isDown || d.isDown;
     input._keyCrouch = down.isDown || s.isDown;
+    input._keyAttack = attackKeys.filter((k) => k.isDown).length;
     input._keyMoveX = (r ? 1 : 0) - (l ? 1 : 0);
     if (input._keyMoveX === 0) input._keyGait = 'idle';
     else input._keyGait = input._keyShift ? 'walk' : 'run';
@@ -181,10 +209,56 @@ export function mountTouchControls(input) {
     input.sync();
   };
 
-  const setStickFromEvent = (e) => {
+  // Flick to dodge: the thumb has to start near the middle, then travel
+  // out to the edge (mostly sideways) fast. Crossing times are worked out
+  // between touch samples, so it doesn't depend on how often the phone
+  // reports the thumb. A normal walk or run push is slower, so it never
+  // counts. One flick per trip out: come back near the middle to flick again.
+  let flickArmed = false;
+  let leftCentreAt = 0;
+  let prevFrac = 0;
+  let prevAt = 0;
+
+  // When did the thumb pass "target" between the last sample and this one?
+  const crossTime = (target, frac, now) => {
+    if (frac === prevFrac) return now;
+    const u = (target - prevFrac) / (frac - prevFrac);
+    return prevAt + (now - prevAt) * Math.max(0, Math.min(1, u));
+  };
+
+  const checkFlick = (dx, dy, dist, now) => {
+    const frac = dist / radius;
+    if (frac <= TOUCH.flickCentre) {
+      flickArmed = true;
+      leftCentreAt = now;
+    } else if (prevFrac <= TOUCH.flickCentre && flickArmed) {
+      leftCentreAt = crossTime(TOUCH.flickCentre, frac, now);
+    }
+    if (flickArmed && frac >= TOUCH.flickEdge) {
+      const edgeAt = crossTime(TOUCH.flickEdge, frac, now);
+      flickArmed = false;
+      if (edgeAt - leftCentreAt <= TOUCH.flickTime && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        input.queueDodge();
+        input.flickCount = (input.flickCount || 0) + 1;
+      }
+    }
+    prevFrac = frac;
+    prevAt = now;
+  };
+
+  const setStickFromEvent = (e, first = false) => {
     const dx = e.clientX - originX;
     const dy = e.clientY - originY;
     const dist = Math.hypot(dx, dy);
+    if (first) {
+      // A thumb that lands away from the middle is a run, not a flick.
+      flickArmed = dist / radius <= TOUCH.flickCentre;
+      leftCentreAt = performance.now();
+      prevFrac = dist / radius;
+      prevAt = leftCentreAt;
+    } else {
+      checkFlick(dx, dy, dist, performance.now());
+    }
     const clamp = dist > radius ? radius / dist : 1;
     const kx = dx * clamp;
     const ky = dy * clamp;
@@ -207,7 +281,7 @@ export function mountTouchControls(input) {
     originY = rect.top + rect.height / 2;
     stick.classList.add('active');
     try { stick.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
-    setStickFromEvent(e);
+    setStickFromEvent(e, true);
   };
 
   const moveStick = (e) => {
@@ -265,6 +339,7 @@ export function mountTouchControls(input) {
     e.preventDefault();
     attackId = e.pointerId;
     attackBtn.classList.add('active');
+    input._touchAttack = true;
     input.queueAttack();
     input.sync();
     try { attackBtn.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
@@ -273,6 +348,8 @@ export function mountTouchControls(input) {
     if (e.pointerId !== attackId) return;
     attackId = null;
     attackBtn.classList.remove('active');
+    input._touchAttack = false;
+    input.sync();
   };
   attackBtn.addEventListener('pointerdown', startAttack);
   attackBtn.addEventListener('pointerup', endAttack);

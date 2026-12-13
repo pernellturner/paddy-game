@@ -1,5 +1,8 @@
-import { MOVE, ATTACK } from '../config.js';
-import { whoosh } from '../audio/Sfx.js';
+import { MOVE, FEEL } from '../config.js';
+import { Combat } from './Combat.js';
+import { Dodge } from './Dodge.js';
+import { dust, niceFlash } from '../fx/HitFx.js';
+import { tick } from '../audio/Sfx.js';
 
 function approach(current, target, maxDelta) {
   if (current < target) return Math.min(current + maxDelta, target);
@@ -11,6 +14,20 @@ function easeInOutSine(t) {
   return -(Math.cos(Math.PI * u) - 1) / 2;
 }
 
+// Middle of Paddy's body for each frame we spin, in atlas pixels from his
+// feet (measured from the art). Spins turn around this point, not his toes.
+const PIVOTS = {
+  k_jump_00: [-16, -60],
+  k_jump_01: [-8, -90],
+  k_jump_03: [-6, -118],
+  default: [0, -80],
+};
+
+/**
+ * Paddy. The physics sprite is invisible and only does the moving and
+ * colliding; a separate "view" image draws him, so he can lean, squash and
+ * spin without his feet or hit box jumping around.
+ */
 export class Paddy {
   constructor(scene, x, y) {
     this.scene = scene;
@@ -20,6 +37,7 @@ export class Paddy {
     this.jumpStartedAt = 0;
     this.coyoteUntil = 0;
     this.jumpBufferUntil = 0;
+    this.dodgeBufferUntil = 0;
     this.landingUntil = 0;
     this.wasOnFloor = true;
     this.lastVy = 0;
@@ -29,6 +47,7 @@ export class Paddy {
     this.crouching = false;
     this.visSX = 1;
     this.visSY = 1;
+    this.visAngle = 0;
     this.breathPhase = null;
     this.djUntil = 0;
     this.djDuration = MOVE.doubleJumpBlend;
@@ -37,17 +56,7 @@ export class Paddy {
     this.djStart = 0;
     this.gait = 'idle';
     this.walkLeadUntil = 0;
-    this.attacking = false;
-    this.attackAir = false;
-    this.attackPhase = null;
-    this.attackFrame = 0;
-    this.attackT0 = 0;
-    this.attackElapsed = 0;
-    this.attackQueued = false;
-    this._slashOnThisStrike = false;
-    this._lungeActive = false;
-    this._lungeMoved = 0;
-    this._lungeVxApplied = 0;
+    this.now = 0;
 
     const sprite = scene.physics.add.sprite(x, y, 'paddy', 'k_spin_00');
     sprite.setOrigin(MOVE.footX / MOVE.cellW, MOVE.footY / MOVE.cellH);
@@ -55,13 +64,48 @@ export class Paddy {
     sprite.setCollideWorldBounds(true);
     sprite.body.setSize(MOVE.bodyWidth, MOVE.bodyHeight);
     sprite.body.setOffset(MOVE.footX - MOVE.bodyWidth / 2, MOVE.footY - MOVE.bodyHeight);
-    sprite.body.setMaxVelocity(MOVE.speed * 1.4, MOVE.maxFallSpeed);
+    sprite.body.setMaxVelocity(FEEL.maxSpeedX, FEEL.fastFallMaxSpeed);
     sprite.body.setDrag(0, 0);
-    sprite.setDepth(10);
+    sprite.setVisible(false);
     this.sprite = sprite;
+
+    // What you actually see. Same art, same size, same foot point.
+    this.view = scene.add.image(x, y, 'paddy', 'k_spin_00');
+    this.view.setOrigin(sprite.originX, sprite.originY);
+    this.view.setScale(MOVE.spriteScale);
+    this.view.setDepth(10);
 
     this._createAnims(scene);
     sprite.play('idle');
+
+    this.combat = new Combat(this);
+    this.dodge = new Dodge(this);
+  }
+
+  // Back-compat for older debug helpers.
+  get attacking() {
+    return this.combat.active;
+  }
+
+  setFacing(dir) {
+    if (!dir) return;
+    this.facing = dir;
+    this.sprite.setFlipX(dir < 0);
+  }
+
+  /** Tapped on the beat: a tiny flash at his paws and a click. */
+  onNiceTiming(timing) {
+    niceFlash(this.scene, this.sprite.x + this.facing * 30, this.sprite.y - 40, timing === 'branch');
+    tick(timing === 'branch');
+    this.niceCount = (this.niceCount || 0) + 1;
+  }
+
+  onAttackStart() {
+    this._setCrouching(false);
+    this.landingUntil = 0;
+    this.squashUntil = 0;
+    this.breathPhase = null;
+    this.djUntil = 0;
   }
 
   _createAnims(scene) {
@@ -219,15 +263,14 @@ export class Paddy {
 
   _doJump(velocity, isDouble = false, time = 0) {
     this._setCrouching(false);
-    this.sprite.setAngle(0);
-    this.jumpStartedAt = this.scene.time.now;
+    this.jumpStartedAt = time;
     this.coyoteUntil = 0;
     this.jumpBufferUntil = 0;
     this.landingUntil = 0;
     this.squashUntil = 0;
     this.variableJump = true;
     if (isDouble) {
-      this.djStart = time || this.scene.time.now;
+      this.djStart = time;
       this.djUntil = this.djStart + this.djDuration;
       this.djFromVy = this.sprite.body.velocity.y;
       this.djToVy = velocity;
@@ -236,7 +279,8 @@ export class Paddy {
     } else {
       this.djUntil = 0;
       this.sprite.body.setVelocityY(velocity);
-      if (!this.attacking) this._play('jump', false);
+      this._play('jump', false);
+      dust(this.scene, this.sprite.x, this.sprite.y, 0, 3, 0xe8dcc4);
     }
   }
 
@@ -265,24 +309,33 @@ export class Paddy {
     }
   }
 
+  /**
+   * One frame of Paddy. time is the game clock (it stops during hit-freeze).
+   */
   update(time, delta, input) {
+    this.now = time;
     const body = this.sprite.body;
     const onFloor = body.onFloor() || body.blocked.down;
     const dt = Math.min(delta, 32) / 1000;
+    const combat = this.combat;
+    const dodge = this.dodge;
 
+    // --- Landing -----------------------------------------------------------
     if (onFloor) {
       this.canDouble = true;
       this.coyoteUntil = time + MOVE.coyoteTime;
       if (!this.wasOnFloor) {
         this.djUntil = 0;
-        this.sprite.setAngle(0);
+        combat.onLand(time);
+        dodge.onLand();
         const impact = Math.max(0, this.lastVy);
         const t = Math.min(1, impact / MOVE.maxFallSpeed);
         this.squashAmount = MOVE.squashMin + (MOVE.squashMax - MOVE.squashMin) * t;
         this.squashDuration = MOVE.landDuration;
         this.squashUntil = time + this.squashDuration;
         this.landingUntil = time + this.squashDuration;
-        if (!this.attacking) this._play('land', false);
+        if (impact > 500) dust(this.scene, this.sprite.x, this.sprite.y, 0, 4, 0xe8dcc4);
+        if (!combat.active && !dodge.active) this._play('land', false);
       }
     } else {
       this._setCrouching(false);
@@ -290,16 +343,39 @@ export class Paddy {
     this.wasOnFloor = onFloor;
     this.lastVy = body.velocity.y;
 
-    if (input.consumeJumpPress()) {
-      this.jumpBufferUntil = time + MOVE.jumpBuffer;
+    // --- Button presses (all buffered, so early taps still count) ---------
+    if (input.consumeJumpPress()) this.jumpBufferUntil = time + MOVE.jumpBuffer;
+    if (input.consumeAttackPress()) combat.press(time);
+    if (input.consumeDodgePress()) this.dodgeBufferUntil = time + 150;
+
+    // --- Dodge -------------------------------------------------------------
+    if (time <= this.dodgeBufferUntil && dodge.canStart(time, onFloor)
+      && (!combat.active || combat.canDodgeCancel())) {
+      this.dodgeBufferUntil = 0;
+      combat.cancel(time);
+      this._setCrouching(false);
+      this.djUntil = 0;
+      const dir = input.moveX ? Math.sign(input.moveX) : this.facing;
+      this.setFacing(dir);
+      dodge.start(time, onFloor, dir);
+    }
+    if (dodge.active) {
+      const u = dodge.progress;
+      if (!dodge.air && u >= 0.45 && time <= this.jumpBufferUntil) dodge.end(time); // roll-jump
+      else if (u >= 0.55 && combat.hasBuffered()) dodge.end(time); // roll into a swipe
+      else dodge.update(time, delta > 32 ? 0.032 : dt);
     }
 
+    // --- Jump (can cancel an attack's recovery) ---------------------------
     const wantsJump = time <= this.jumpBufferUntil;
     const inDouble = time < this.djUntil;
-    if (wantsJump && !inDouble) {
+    const jumpBlocked = dodge.active || (combat.active && !combat.canCancel());
+    if (wantsJump && !inDouble && !jumpBlocked) {
       if (onFloor || time <= this.coyoteUntil) {
+        combat.cancel(time);
         this._doJump(MOVE.jumpVelocity, false, time);
       } else if (this.canDouble) {
+        combat.cancel(time);
         this.canDouble = false;
         this._doJump(MOVE.doubleJumpVelocity, true, time);
       }
@@ -310,79 +386,68 @@ export class Paddy {
       body.setVelocityY(this.djFromVy + (this.djToVy - this.djFromVy) * easeInOutSine(u));
     } else if (
       this.variableJump
-      && time >= this.djUntil
       && !input.jumpHeld
       && body.velocity.y < 0
       && time >= this.jumpStartedAt + MOVE.minJumpTime
     ) {
+      // Let go early = shorter jump.
       body.setVelocityY(body.velocity.y * MOVE.jumpCutMultiplier);
       this.variableJump = false;
     }
     if (body.velocity.y >= 0 && time >= this.djUntil) this.variableJump = false;
 
-    if (input.consumeAttackPress()) {
-      if (this.attacking && this.attackPhase === 'recover') this.attackQueued = true;
-      else if (this.attacking) this.attackQueued = true; // buffer one follow-up
-      else this._startSwipe(time, onFloor);
-    }
-    if (this.attacking) this._updateSwipe(time, delta, onFloor);
+    // --- Combat ------------------------------------------------------------
+    if (!dodge.active) combat.update(time, dt, input, onFloor);
 
-    const wantCrouch = onFloor && input.crouch && !wantsJump && !this.attacking;
+    const wantCrouch = onFloor && input.crouch && !wantsJump && !combat.active && !dodge.active;
     this._setCrouching(wantCrouch);
 
+    // --- Run / walk --------------------------------------------------------
     const moveX = Phaser.Math.Clamp(input.moveX || 0, -1, 1);
     const inputGait = input.gait || 'idle';
-    const top = wantCrouch
-      ? 0
-      : (inputGait === 'walk' ? MOVE.speed * MOVE.walkMul : MOVE.speed);
-    // During a swipe, ground walk/run is briefly slowed. Air movement is left alone.
-    const moveScale = (this.attacking && onFloor) ? ATTACK.moveMul : 1;
-    const target = wantCrouch ? 0 : moveX * top * moveScale;
-    const accel = onFloor ? MOVE.accel : MOVE.airAccel;
-    const decel = onFloor ? MOVE.decel : MOVE.airDecel;
     let vx = body.velocity.x;
-
-    if (!wantCrouch && moveX !== 0) {
-      if (!this.attacking) {
-        this.facing = Math.sign(moveX);
-        this.sprite.setFlipX(this.facing < 0);
+    if (!dodge.active) {
+      const top = wantCrouch ? 0 : (inputGait === 'walk' ? MOVE.speed * MOVE.walkMul : MOVE.speed);
+      const target = wantCrouch ? 0 : moveX * top * combat.moveScale(onFloor);
+      const accel = onFloor ? MOVE.accel : MOVE.airAccel;
+      const decel = onFloor ? MOVE.decel : MOVE.airDecel;
+      if (!wantCrouch && moveX !== 0) {
+        if (!combat.active) this.setFacing(Math.sign(moveX));
+        const turning = Math.sign(vx) !== 0 && Math.sign(vx) !== Math.sign(moveX);
+        const rate = turning ? decel + accel : (Math.abs(target) < Math.abs(vx) ? decel : accel);
+        vx = approach(vx, target, rate * dt);
+      } else {
+        vx = approach(vx, 0, decel * dt);
       }
-      const turning = Math.sign(vx) !== 0 && Math.sign(vx) !== Math.sign(moveX);
-      const rate = turning ? decel + accel : (Math.abs(target) < Math.abs(vx) ? decel : accel);
-      vx = approach(vx, target, rate * dt);
-    } else {
-      vx = approach(vx, 0, decel * dt);
-    }
-    body.setVelocityX(vx);
-    // Position-step the lunge so it eases exactly 10–14px and leaves no leftover slide.
-    if (this.attacking && this._lungeActive && onFloor) {
-      const dur = this._lungeDuration();
-      const u = dur > 0 ? Phaser.Math.Clamp((time - this.attackT0) / dur, 0, 1) : 1;
-      const want = ATTACK.lungePx * easeInOutSine(u);
-      const step = (want - this._lungeMoved) * this.facing;
-      this._lungeMoved = want;
-      if (step) this.sprite.x += step;
-      if (u >= 1) this._lungeActive = false;
+      body.setVelocityX(vx);
     }
 
-    if (body.velocity.y > MOVE.maxFallSpeed) {
-      body.setVelocityY(MOVE.maxFallSpeed);
+    // --- Gravity: heavier falls, a tiny float at the top, fast-fall, hang --
+    let gMul = 1;
+    let maxFall = MOVE.maxFallSpeed;
+    if (!onFloor) {
+      const hang = combat.gravityMul();
+      if (dodge.active && dodge.air) gMul = 0;
+      else if (hang !== null) gMul = hang;
+      else if (time < this.djUntil) gMul = 1;
+      else if (input.crouch && body.velocity.y > -100) {
+        gMul = FEEL.fastFallGravityMul;
+        maxFall = FEEL.fastFallMaxSpeed;
+      } else if (input.jumpHeld && Math.abs(body.velocity.y) < FEEL.apexBand) gMul = FEEL.apexGravityMul;
+      else if (body.velocity.y > 0) gMul = FEEL.fallGravityMul;
     }
+    body.setGravityY(MOVE.gravity * (gMul - 1));
+    if (body.velocity.y > maxFall) body.setVelocityY(maxFall);
 
-    this.gait = this._pickGait(vx, inputGait, onFloor, time);
-    this._updateAnim(time, onFloor, vx, body.velocity.y);
-    this._applyVisualScale(time, dt);
+    this.gait = this._pickGait(body.velocity.x, inputGait, onFloor, time);
+    this._updateAnim(time, onFloor, body.velocity.x, body.velocity.y);
+    this._applyVisual(time, dt);
   }
 
   _updateAnim(time, onFloor, vx, vy) {
-    if (this.attacking) {
-      const spec = this._attackFrames()[this.attackFrame];
-      if (spec) {
-        this.sprite.anims.stop();
-        this.sprite.setFrame(spec.frame);
-      }
+    if (this.combat.active || this.dodge.active) {
       this.sprite.anims.timeScale = 1;
-      return;
+      return; // the view shows the move's own frames
     }
     if (!onFloor) {
       this.landingUntil = 0;
@@ -412,24 +477,24 @@ export class Paddy {
     }
   }
 
-  _applyVisualScale(time, dt) {
-    const base = MOVE.spriteScale;
+  /** Work out squash, lean and frame, then draw the view. */
+  _applyVisual(time, dt) {
     let tx = 1;
     let ty = 1;
     let angle = 0;
+    let frame = null;
+    let pivot = false;
+    let snapAngle = false;
     const inDouble = time < this.djUntil;
-    if (this.attacking) {
+    const pose = this.dodge.active ? this.dodge.pose() : (this.combat.active ? this.combat.pose(dt) : null);
+    if (pose) {
       this.breathPhase = null;
-      if (this.attackPhase === 'windup') {
-        tx = ATTACK.squashX;
-        ty = ATTACK.squashY;
-      } else if (this.attackPhase === 'strike') {
-        tx = ATTACK.stretchX;
-        ty = ATTACK.stretchY;
-      } else {
-        tx = 1;
-        ty = 1;
-      }
+      frame = pose.frame;
+      tx = pose.sx;
+      ty = pose.sy;
+      angle = pose.angle;
+      pivot = !!pose.pivot;
+      snapAngle = pivot; // spins are set exactly, not smoothed
     } else if (time < this.squashUntil && !this.crouching) {
       const t = 1 - (this.squashUntil - time) / this.squashDuration;
       const wave = Math.sin(Phaser.Math.Clamp(t, 0, 1) * Math.PI);
@@ -442,15 +507,11 @@ export class Paddy {
       const wave = Math.sin(u * Math.PI);
       tx = 1 - 0.06 * wave;
       ty = 1 + 0.10 * wave;
-      // A slight eased lean, never a facing flip, back to 0 at the end.
-      angle = Math.sin(u * Math.PI) * -10 * this.facing;
+      angle = wave * -10; // a slight eased lean, back to 0 at the end
       this.breathPhase = null;
     } else if (this.sprite.anims.currentAnim?.key === 'idle') {
-      if (this.breathPhase === null) {
-        this.breathPhase = 0; // first idle frame is exactly scale 1
-      } else {
-        this.breathPhase += dt * 7;
-      }
+      if (this.breathPhase === null) this.breathPhase = 0;
+      else this.breathPhase += dt * 7;
       const breath = Math.sin(this.breathPhase) * MOVE.breathAmount;
       tx = 1 - breath * 0.45;
       ty = 1 + breath;
@@ -458,157 +519,61 @@ export class Paddy {
       this.breathPhase = null;
     }
 
-    const rate = this.attacking ? 28 : ((tx === 1 && ty === 1) ? 14 : 20);
+    const rate = pose ? 30 : ((tx === 1 && ty === 1) ? 14 : 20);
     this.visSX = approach(this.visSX, tx, rate * dt);
     this.visSY = approach(this.visSY, ty, rate * dt);
     if (tx === 1 && ty === 1 && Math.abs(this.visSX - 1) < 0.002 && Math.abs(this.visSY - 1) < 0.002) {
       this.visSX = 1;
       this.visSY = 1;
     }
-    this.sprite.setScale(base * this.visSX, base * this.visSY);
-    if (!inDouble) {
-      const a = this.sprite.angle;
-      if (a !== 0) this.sprite.setAngle(approach(a, 0, 180 * dt));
-      if (Math.abs(this.sprite.angle) < 0.2) this.sprite.setAngle(0);
-    } else {
-      this.sprite.setAngle(angle);
-    }
+    if (snapAngle) this.visAngle = angle;
+    else this.visAngle = approach(this.visAngle, angle, 900 * dt);
+    if (Math.abs(this.visAngle) < 0.2 && angle === 0) this.visAngle = 0;
 
-    const srcW = (this.crouching ? MOVE.crouchBodyWidth : MOVE.bodyWidth) / this.visSX;
-    const srcH = (this.crouching ? MOVE.crouchBodyHeight : MOVE.bodyHeight) / this.visSY;
+    // Keep the physics body matched to the visible size (same as before).
+    const crouchBody = this.crouching || (this.dodge.active && !this.dodge.air);
+    const srcW = (crouchBody ? MOVE.crouchBodyWidth : MOVE.bodyWidth) / this.visSX;
+    const srcH = (crouchBody ? MOVE.crouchBodyHeight : MOVE.bodyHeight) / this.visSY;
     const body = this.sprite.body;
     body.setSize(srcW, srcH);
     body.setOffset(MOVE.footX - srcW / 2, MOVE.footY - srcH);
+    this.sprite.setScale(MOVE.spriteScale * this.visSX, MOVE.spriteScale * this.visSY);
+
+    this._drawView(frame || this.sprite.frame.name, pivot);
   }
 
-
-  _attackFrames() {
-    return this.attackAir ? ATTACK.airFrames : ATTACK.groundFrames;
-  }
-
-  _startSwipe(time, onFloor) {
-    this._setCrouching(false);
-    this.attackAir = !onFloor;
-    this.attacking = true;
-    this.attackPhase = this._attackFrames()[0].phase;
-    this.attackFrame = 0;
-    this.attackT0 = time;
-    this.attackElapsed = 0;
-    this.attackQueued = false;
-    this._slashOnThisStrike = false;
-    this._lungeMoved = 0;
-    this._lungeVxApplied = 0;
-    this._lungeActive = onFloor && !this.attackAir;
-    this.landingUntil = 0;
-    this.squashUntil = 0;
-    this.breathPhase = null;
-    this.sprite.setAngle(0);
-    this.sprite.anims.stop();
-    this.sprite.setFrame(this._attackFrames()[0].frame);
-    this.sprite.setFlipX(this.facing < 0);
-    if (this._lungeActive) this._lungePuff();
-  }
-
-  _lungeDuration() {
-    return this._attackFrames()
-      .filter((f) => f.phase === 'windup')
-      .reduce((sum, f) => sum + f.duration, 0);
-  }
-
-  _lungePuff() {
-    const x = this.sprite.x;
-    const y = this.sprite.y - 4;
-    for (let i = 0; i < 4; i += 1) {
-      const r = 2.5 + Math.random() * 3;
-      const c = this.scene.add.circle(
-        x + (Math.random() - 0.5) * 16,
-        y,
-        r,
-        0xddc9a8,
-        0.7,
-      );
-      c.setDepth(9);
-      this.scene.tweens.add({
-        targets: c,
-        x: c.x - this.facing * (10 + Math.random() * 16) + (Math.random() - 0.5) * 8,
-        y: c.y - (5 + Math.random() * 10),
-        alpha: 0,
-        scale: 1.8,
-        duration: 260 + Math.random() * 80,
-        onComplete: () => c.destroy(),
-      });
-    }
-  }
-
-  _updateSwipe(time, delta, onFloor) {
-    this.attackElapsed += Math.min(delta, 32);
-    const spec = this._attackFrames()[this.attackFrame];
-    if (this.attackPhase === 'strike' && !this._slashOnThisStrike) {
-      this._slashOnThisStrike = true;
-      this._slashFlash();
-      whoosh();
-    }
-    if (this.attackElapsed >= spec.duration) {
-      this.attackElapsed -= spec.duration;
-      this.attackFrame += 1;
-      if (this.attackFrame >= this._attackFrames().length) {
-        if (this.attackQueued) {
-          this._startSwipe(time, onFloor);
-          return;
-        }
-        this.attacking = false;
-        this.attackPhase = null;
-        this.attackFrame = 0;
-        this._lungeActive = false;
-        this._lungeVxApplied = 0;
-        if (Math.abs(this.visSX - 1) < 0.04) this.visSX = 1;
-        if (Math.abs(this.visSY - 1) < 0.04) this.visSY = 1;
-        this.sprite.setScale(MOVE.spriteScale * this.visSX, MOVE.spriteScale * this.visSY);
-        return;
-      }
-      const next = this._attackFrames()[this.attackFrame];
-      this.attackPhase = next.phase;
-      this.sprite.anims.stop();
-      this.sprite.setFrame(next.frame);
-      if (next.phase !== 'strike') this._slashOnThisStrike = false;
-    }
-  }
-
-  _slashFlash() {
+  _drawView(frameName, pivot) {
+    const v = this.view;
     const s = this.sprite;
-    const dir = this.facing;
-    const off = ATTACK.flashOffset || { x: 108, y: -74 };
-    const x = s.x + dir * off.x;
-    const y = s.y + off.y;
-    const g = this.scene.add.graphics().setDepth(12);
-    // Soft cyan glow, then a brighter white core. Still in front of the paw.
-    const marks = [
-      [-10, -4, 38, 12],
-      [-2, 0, 40, 14],
-      [2, 6, 36, 16],
-    ];
-    g.lineStyle(7, 0xb8e8ff, 0.4);
-    for (const m of marks) {
-      g.lineBetween(x + dir * m[0], y + m[1], x + dir * m[2], y + m[3]);
+    const sx = MOVE.spriteScale * this.visSX;
+    const sy = MOVE.spriteScale * this.visSY;
+    const deg = this.visAngle * this.facing;
+    if (v.frame.name !== frameName) v.setFrame(frameName);
+    v.setFlipX(this.facing < 0);
+    v.setScale(sx, sy);
+    v.setAngle(deg);
+    if (pivot && deg !== 0) {
+      // Rotate around the middle of his body instead of his feet.
+      const p = PIVOTS[frameName] || PIVOTS.default;
+      const cx = p[0] * sx * this.facing;
+      const cy = p[1] * sy;
+      const a = deg * Math.PI / 180;
+      const dx = -cx;
+      const dy = -cy;
+      v.x = s.x + cx + dx * Math.cos(a) - dy * Math.sin(a);
+      v.y = s.y + cy + dx * Math.sin(a) + dy * Math.cos(a);
+    } else {
+      v.x = s.x;
+      v.y = s.y;
     }
-    g.lineStyle(3.2, 0xffffff, 0.95);
-    for (const m of marks) {
-      g.lineBetween(x + dir * (m[0] + 2), y + m[1] + 1, x + dir * (m[2] - 2), y + m[3] - 1);
-    }
-    this.scene.tweens.add({
-      targets: g,
-      alpha: 0,
-      duration: ATTACK.flashLife,
-      onComplete: () => g.destroy(),
-    });
   }
 
   getHitbox() {
-    if (!this.attacking || this.attackPhase !== 'strike') return null;
-    const hb = ATTACK.hitbox;
-    const x = this.facing < 0 ? this.sprite.x - hb.x - hb.w : this.sprite.x + hb.x;
-    const y = this.sprite.y + hb.y;
-    return { x, y, w: hb.w, h: hb.h };
+    return this.combat.hitbox();
+  }
+
+  isInvulnerable() {
+    return this.dodge.invulnerable;
   }
 
   getState() {
@@ -622,21 +587,20 @@ export class Paddy {
       canDouble: this.canDouble,
       facing: this.facing,
       anim: this.sprite.anims.currentAnim?.key || null,
-      frame: this.sprite.anims.currentFrame?.index ?? 0,
-      frameName: this.sprite.frame?.name || this.sprite.anims.currentFrame?.frame?.name || null,
-      phase: this._cyclePhase(),
-      timeScale: this.sprite.anims.timeScale,
+      frameName: this.view.frame.name,
       gait: this.gait,
       crouching: this.crouching,
       scaleX: this.visSX,
       scaleY: this.visSY,
-      angle: this.sprite.angle,
+      angle: this.view.angle,
       bodyH: b.height,
       bodyW: b.width,
-      attacking: this.attacking,
-      attackPhase: this.attackPhase,
-      attackFrame: this.attackFrame,
-      lungeMoved: this._lungeMoved,
+      attacking: this.combat.active,
+      combat: this.combat.debug(),
+      niceCount: this.niceCount || 0,
+      dodging: this.dodge.active,
+      airDash: this.dodge.active && this.dodge.air,
+      invulnerable: this.dodge.invulnerable,
       hitbox: this.getHitbox(),
     };
   }
