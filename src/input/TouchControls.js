@@ -1,4 +1,4 @@
-import { TOUCH } from '../config.js';
+import { TOUCH, MOVE } from '../config.js';
 
 /**
  * Shared input from the left-side virtual stick, the jump button, and the keyboard.
@@ -16,7 +16,12 @@ import { TOUCH } from '../config.js';
  */
 export class InputState {
   constructor() {
-    this.moveX = 0;
+    this.moveX = 0;   // direction asked for: -1, 0, 1 (flips the instant you push the other way)
+    this.axis = 0;    // how hard, smoothed: -1..1 (stick position / keys)
+    this._rawAxis = 0;
+    this._held = 0;
+    this._touchAxis = 0;
+    this._smooth = true;
     this.gait = 'idle';
     this.crouch = false;
     this.left = false;
@@ -77,6 +82,33 @@ export class InputState {
     return false;
   }
 
+  /**
+   * Once per frame. Eases the stick towards the thumb with a tiny low-pass
+   * filter (about 30ms) so jitter and uneven touch reports don't stutter
+   * him; easing off is nearly instant. Keys skip the filter.
+   */
+  step(dt) {
+    dt = Math.min(Math.max(dt, 0), 0.05);
+    const raw = this._rawAxis;
+    if (!this._smooth) {
+      this.axis = raw;
+      this._held = raw;
+      return;
+    }
+    // Backlash: the held push only follows the thumb once it has moved more
+    // than a few percent, so jitter never reaches his speed. Full push and
+    // letting go are exact.
+    const bl = TOUCH.backlash;
+    if (Math.abs(raw) >= 0.98 || raw === 0 || Math.sign(raw) !== Math.sign(this._held)) this._held = raw;
+    else if (raw > this._held + bl) this._held = raw - bl;
+    else if (raw < this._held - bl) this._held = raw + bl;
+    const goal = this._held;
+    const tau = Math.abs(goal) >= Math.abs(this.axis) ? TOUCH.smoothUp : TOUCH.smoothDown;
+    const k = 1 - Math.exp(-dt / tau);
+    this.axis += (goal - this.axis) * k;
+    if (raw === 0 && Math.abs(this.axis) < 0.01) this.axis = 0;
+  }
+
   sync() {
     if (this._touchActive) {
       this.crouch = this._touchCrouch;
@@ -87,6 +119,13 @@ export class InputState {
       this.moveX = this.crouch ? 0 : this._keyMoveX;
       this.gait = this.crouch ? 'idle' : this._keyGait;
     }
+    // The raw push, before smoothing. Touch uses the continuous stick; keys
+    // are all-or-nothing (Shift = a walk).
+    if (this.crouch) this._rawAxis = 0;
+    else if (this._touchActive) this._rawAxis = this._touchAxis;
+    else this._rawAxis = this._keyMoveX * (this._keyShift ? MOVE.walkMul : 1);
+    this._smooth = this._touchActive;
+    this.moveX = Math.sign(this._rawAxis);
     this.left = this.moveX < 0;
     this.right = this.moveX > 0;
     this.jumpHeld = this._keyJump || this._touchJump;
@@ -140,7 +179,7 @@ export function hookKeyboard(scene, input) {
   cKey.on('down', onDodgeDown);
   lKey.on('down', onDodgeDown);
 
-  scene.events.on('update', () => {
+  scene.events.on('update', (time, delta) => {
     const l = left.isDown || a.isDown;
     const r = right.isDown || d.isDown;
     input._keyCrouch = down.isDown || s.isDown;
@@ -149,6 +188,7 @@ export function hookKeyboard(scene, input) {
     if (input._keyMoveX === 0) input._keyGait = 'idle';
     else input._keyGait = input._keyShift ? 'walk' : 'run';
     input.sync();
+    input.step((delta || 16.7) / 1000);
   });
 }
 
@@ -181,6 +221,19 @@ export function gaitFromStick(dx, dy, radius, lastGait = 'idle') {
   return { moveX: sign, gait, crouch: false };
 }
 
+/**
+ * The continuous side-to-side push of the stick, signed, 0..1 of top speed.
+ * wasMoving gives a smaller dead zone once moving (hysteresis).
+ */
+export function axisFromStick(dx, radius, wasMoving) {
+  const f = Math.abs(dx) / radius;
+  const dead = wasMoving ? TOUCH.stickOff : TOUCH.stickOn;
+  if (f <= dead) return 0;
+  const a = Math.min(1, (f - dead) / (TOUCH.stickFull - dead));
+  const speed = TOUCH.stickMinSpeed + (1 - TOUCH.stickMinSpeed) * a;
+  return Math.sign(dx) * speed;
+}
+
 export function mountTouchControls(input) {
   const ui = document.getElementById('touch-ui');
   const stick = document.getElementById('stick');
@@ -202,6 +255,7 @@ export function mountTouchControls(input) {
   const resetKnob = () => {
     knob.style.transform = 'translate(-50%, -50%)';
     input._touchMoveX = 0;
+    input._touchAxis = 0;
     input._touchGait = 'idle';
     input._touchCrouch = false;
     input._touchActive = false;
@@ -265,6 +319,7 @@ export function mountTouchControls(input) {
     knob.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
     const result = gaitFromStick(kx, ky, radius, input._stickGait);
     input._stickGait = result.gait;
+    input._touchAxis = result.crouch ? 0 : axisFromStick(kx, radius, input._touchAxis !== 0);
     input._touchMoveX = result.moveX;
     input._touchGait = result.gait;
     input._touchCrouch = result.crouch;

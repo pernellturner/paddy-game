@@ -55,7 +55,6 @@ export class Paddy {
     this.djToVy = 0;
     this.djStart = 0;
     this.gait = 'idle';
-    this.walkLeadUntil = 0;
     this.now = 0;
 
     const sprite = scene.physics.add.sprite(x, y, 'paddy', 'k_spin_00');
@@ -75,8 +74,15 @@ export class Paddy {
     this.view.setScale(MOVE.spriteScale);
     this.view.setDepth(10);
 
-    this._createAnims(scene);
-    sprite.play('idle');
+    this.groundFrameName = 'k_spin_00';
+    this.stridePhase = 0;
+    this.lastPushAt = -1000;
+    this.accelNow = MOVE.startAccel;
+    this.skidding = false;
+    this.skidUntil = 0;
+    this.takeoffUntil = 0;
+    this.lastVx = 0;
+    this.leanAmt = 0;
 
     this.combat = new Combat(this);
     this.dodge = new Dodge(this);
@@ -108,138 +114,60 @@ export class Paddy {
     this.djUntil = 0;
   }
 
-  _createAnims(scene) {
-    if (scene.anims.exists('idle')) return;
-    const named = (prefix, indexes) =>
-      indexes.map((i) => ({ key: 'paddy', frame: `${prefix}${String(i).padStart(2, '0')}` }));
-
-    scene.anims.create({
-      key: 'idle',
-      frames: [{ key: 'paddy', frame: 'k_spin_00' }],
-      frameRate: MOVE.idleFps,
-      repeat: -1,
-    });
-    scene.anims.create({
-      key: 'walk',
-      frames: named('kt_walk_', MOVE.walkFrames),
-      frameRate: MOVE.walkFps,
-      repeat: -1,
-    });
-    scene.anims.create({
-      key: 'run',
-      frames: named('k_run_', MOVE.runFrames),
-      frameRate: MOVE.runFps,
-      repeat: -1,
-    });
-    scene.anims.create({
-      key: 'crouch',
-      frames: [{ key: 'paddy', frame: 'k_jump_00' }],
-      frameRate: 1,
-      repeat: -1,
-    });
-    scene.anims.create({
-      key: 'jump',
-      frames: named('k_jump_', [1, 2]),
-      frameRate: MOVE.jumpFps,
-      repeat: 0,
-    });
-    scene.anims.create({
-      key: 'apex',
-      frames: [{ key: 'paddy', frame: 'k_jump_03' }],
-      frameRate: 1,
-      repeat: 0,
-    });
-    scene.anims.create({
-      key: 'fall',
-      frames: [{ key: 'paddy', frame: 'k_jump_04' }],
-      frameRate: 1,
-      repeat: 0,
-    });
-    scene.anims.create({
-      key: 'land',
-      frames: [{ key: 'paddy', frame: 'k_jump_05' }],
-      frameRate: MOVE.landFps,
-      repeat: 0,
-    });
-  }
-
-  _play(key, ignoreIfSame = true) {
-    if (ignoreIfSame && this.sprite.anims.currentAnim?.key === key) return;
-    this.sprite.play(key, true);
-  }
-
-  _frameIndex0() {
-    const anim = this.sprite.anims.currentAnim;
-    const frame = this.sprite.anims.currentFrame;
-    if (!anim || !frame) return 0;
-    const n = anim.frames.length;
-    // Phaser's AnimationFrame.index is 1-based.
-    let i = frame.index;
-    if (i >= 1 && i <= n) i -= 1;
-    return Phaser.Math.Clamp(i, 0, Math.max(0, n - 1));
-  }
-
-  _cyclePhase() {
-    const anim = this.sprite.anims.currentAnim;
-    const frame = this.sprite.anims.currentFrame;
-    if (!anim || !frame) return 0;
-    const n = anim.frames.length;
-    if (n <= 0) return 0;
-    const dur = frame.duration || this.sprite.anims.msPerFrame || 1;
-    const frac = Math.max(0, Math.min(0.999, (this.sprite.anims.accumulator || 0) / dur));
-    return (this._frameIndex0() + frac) / n;
-  }
-
-  _playCycle(key, vx = 0) {
-    const cur = this.sprite.anims.currentAnim?.key;
-    const keep = cur === 'walk' || cur === 'run';
-    const phase = keep ? this._cyclePhase() : 0;
-    if (cur !== key) {
-      const anim = this.sprite.anims.animationManager.get(key);
-      const n = anim ? anim.frames.length : 1;
-      const raw = phase * n;
-      const idx = Math.max(0, Math.min(n - 1, Math.floor(raw)));
-      const into = raw - idx;
-      this.sprite.play({ key, startFrame: idx, repeat: -1 });
-      this._updateCycleRate(vx);
-      this.sprite.anims.accumulator = into * (this.sprite.anims.msPerFrame || 0);
+  /**
+   * Which drawing to show on the ground, by distance travelled.
+   * The legs advance by how far he actually moved (stride length), so they
+   * keep pace with the ground at every speed, and the walk and run cycles
+   * hand over at the same point in the stride - no restart, no flicker.
+   */
+  _groundFrame(speed, dt, time, pushing) {
+    const was = this.gait;
+    if (pushing) this.lastPushAt = time;
+    let gait;
+    // Swinging the stick across to the other side must not flash the
+    // standing pose in the middle: hold the legs for a moment after a push.
+    const turningThrough = time - this.lastPushAt < 80 && was !== 'idle';
+    if (speed < (was === 'idle' || was === 'air' || was === 'crouch' ? MOVE.idleSpeedOut : MOVE.idleSpeedIn)
+      && !turningThrough) {
+      gait = 'idle';
+    } else if (speed >= (was === 'run' ? MOVE.runSpeedOut : MOVE.runSpeedIn)) {
+      gait = 'run';
     } else {
-      this._updateCycleRate(vx);
+      gait = 'walk';
     }
+    this.gait = gait;
+    if (gait === 'idle') {
+      this.stridePhase = 0;
+      return 'k_spin_00';
+    }
+    const run = gait === 'run';
+    const stride = run ? MOVE.runStride : MOVE.walkStride;
+    const lo = run ? MOVE.runCpsMin : MOVE.walkCpsMin;
+    const hi = run ? MOVE.runCpsMax : MOVE.walkCpsMax;
+    const cps = Phaser.Math.Clamp(speed / stride, lo, hi);
+    this.stridePhase = (this.stridePhase + cps * dt) % 1;
+    const list = run ? MOVE.runFrames : MOVE.walkFrames;
+    const idx = Math.min(list.length - 1, Math.floor(this.stridePhase * list.length));
+    const prefix = run ? 'k_run_' : 'kt_walk_';
+    return prefix + String(list[idx]).padStart(2, '0');
   }
 
-  _updateCycleRate(vx) {
-    const key = this.sprite.anims.currentAnim?.key;
-    let scale = 1;
-    if (key === 'walk') {
-      scale = Math.abs(vx) / (MOVE.speed * MOVE.walkMul);
-    } else if (key === 'run') {
-      scale = Math.abs(vx) / MOVE.speed;
+  _frameFor(time, onFloor, vx, vy, dt, pushing) {
+    if (!onFloor) {
+      this.gait = 'air';
+      if (vy < -90) return time - this.jumpStartedAt < MOVE.jumpFrameSwap ? 'k_jump_01' : 'k_jump_02';
+      if (vy < 90) return 'k_jump_03';
+      return 'k_jump_04';
     }
-    this.sprite.anims.timeScale = Phaser.Math.Clamp(scale, 0.55, 1.3);
-  }
-
-  _pickGait(vx, inputGait, onFloor, time) {
-    const speed = Math.abs(vx);
-    if (!onFloor) return this.gait === 'idle' ? 'idle' : this.gait;
-    if (this.crouching) return 'crouch';
-    if (this.gait === 'idle') {
-      if (speed < MOVE.idleSpeedOut) return 'idle';
-      this.walkLeadUntil = time + (MOVE.walkLead || 120);
-    } else if (speed < MOVE.idleSpeedIn) {
-      this.walkLeadUntil = 0;
-      return 'idle';
+    if (this.crouching) {
+      this.gait = 'crouch';
+      return 'k_jump_00';
     }
-    // A walk-intent stick/key never reaches run speed. A short walk lead
-    // from idle lets one stride show before the run cycle takes over.
-    if (
-      inputGait === 'walk'
-      || time < this.walkLeadUntil
-      || speed < (this.gait === 'run' ? MOVE.runSpeedOut : MOVE.runSpeedIn)
-    ) {
-      return 'walk';
+    if (time < this.landingUntil && Math.abs(vx) < MOVE.landPoseMaxSpeed) {
+      this.gait = 'idle';
+      return 'k_jump_05';
     }
-    return 'run';
+    return this._groundFrame(Math.abs(vx), dt, time, pushing);
   }
 
   _setCrouching(on) {
@@ -279,7 +207,7 @@ export class Paddy {
     } else {
       this.djUntil = 0;
       this.sprite.body.setVelocityY(velocity);
-      this._play('jump', false);
+      this.takeoffUntil = time + MOVE.takeoffTime;
       dust(this.scene, this.sprite.x, this.sprite.y, 0, 3, 0xe8dcc4);
     }
   }
@@ -335,7 +263,6 @@ export class Paddy {
         this.squashUntil = time + this.squashDuration;
         this.landingUntil = time + this.squashDuration;
         if (impact > 500) dust(this.scene, this.sprite.x, this.sprite.y, 0, 4, 0xe8dcc4);
-        if (!combat.active && !dodge.active) this._play('land', false);
       }
     } else {
       this._setCrouching(false);
@@ -403,24 +330,36 @@ export class Paddy {
     this._setCrouching(wantCrouch);
 
     // --- Run / walk --------------------------------------------------------
-    const moveX = Phaser.Math.Clamp(input.moveX || 0, -1, 1);
-    const inputGait = input.gait || 'idle';
+    // The stick is analog: axis (-1..1) is how hard it's pushed, so speed
+    // blends smoothly from a creep to a full run. Acceleration eases in
+    // (a soft start), braking is firm, and reversing is a quick skid.
+    const axis = wantCrouch ? 0 : input.axis;
+    const dirIn = wantCrouch ? 0 : input.moveX;
     let vx = body.velocity.x;
     if (!dodge.active) {
-      const top = wantCrouch ? 0 : (inputGait === 'walk' ? MOVE.speed * MOVE.walkMul : MOVE.speed);
-      const target = wantCrouch ? 0 : moveX * top * combat.moveScale(onFloor);
-      const accel = onFloor ? MOVE.accel : MOVE.airAccel;
-      const decel = onFloor ? MOVE.decel : MOVE.airDecel;
-      if (!wantCrouch && moveX !== 0) {
-        if (!combat.active) this.setFacing(Math.sign(moveX));
-        const turning = Math.sign(vx) !== 0 && Math.sign(vx) !== Math.sign(moveX);
-        const rate = turning ? decel + accel : (Math.abs(target) < Math.abs(vx) ? decel : accel);
-        vx = approach(vx, target, rate * dt);
-      } else {
-        vx = approach(vx, 0, decel * dt);
+      const target = axis * MOVE.speed * combat.moveScale(onFloor);
+      const turning = target !== 0 && vx !== 0 && Math.sign(vx) !== Math.sign(target) && Math.abs(vx) > 20;
+      const braking = !turning && Math.abs(target) < Math.abs(vx);
+      let wantRate;
+      if (onFloor) wantRate = turning ? MOVE.turnDecel : (braking ? MOVE.decel : MOVE.accel);
+      else wantRate = turning ? MOVE.airAccel * 1.6 : (braking ? MOVE.airDecel : MOVE.airAccel);
+      // From a standstill start gently, then ramp the rate up (jerk limit).
+      if (onFloor && Math.abs(vx) < 25 && target !== 0) this.accelNow = Math.min(this.accelNow, MOVE.startAccel);
+      this.accelNow = approach(this.accelNow, wantRate, MOVE.jerk * dt);
+      if (dirIn !== 0 && !wantCrouch && !combat.active) this.setFacing(dirIn);
+      // A quick skid when reversing at speed: dust and a little squash.
+      if (turning && onFloor && Math.abs(vx) > MOVE.skidSpeed && !this.skidding) {
+        this.skidding = true;
+        this.skidUntil = time + 140;
+        dust(this.scene, this.sprite.x, this.sprite.y, Math.sign(vx), 4);
       }
+      if (!turning) this.skidding = false;
+      vx = approach(vx, target, this.accelNow * dt);
       body.setVelocityX(vx);
     }
+    const ax = dt > 0 ? (body.velocity.x - this.lastVx) / dt : 0;
+    this.lastVx = body.velocity.x;
+    this.leanAmt += (ax - this.leanAmt) * Math.min(1, dt * 14); // eased acceleration, for the lean
 
     // --- Gravity: heavier falls, a tiny float at the top, fast-fall, hang --
     let gMul = 1;
@@ -439,46 +378,12 @@ export class Paddy {
     body.setGravityY(MOVE.gravity * (gMul - 1));
     if (body.velocity.y > maxFall) body.setVelocityY(maxFall);
 
-    this.gait = this._pickGait(body.velocity.x, inputGait, onFloor, time);
-    this._updateAnim(time, onFloor, body.velocity.x, body.velocity.y);
-    this._applyVisual(time, dt);
-  }
-
-  _updateAnim(time, onFloor, vx, vy) {
-    if (this.combat.active || this.dodge.active) {
-      this.sprite.anims.timeScale = 1;
-      return; // the view shows the move's own frames
-    }
-    if (!onFloor) {
-      this.landingUntil = 0;
-      // Pose follows actual vertical speed so the second jump eases
-      // fall -> apex -> rise -> apex -> fall instead of snapping frames.
-      if (vy < -90) {
-        if (this.sprite.anims.currentAnim?.key !== 'jump') this._play('jump');
-      } else if (vy < 90) {
-        this._play('apex');
-      } else {
-        this._play('fall');
-      }
-      return;
-    }
-    if (this.crouching) {
-      this._play('crouch');
-      return;
-    }
-    if (time < this.landingUntil && this.sprite.anims.currentAnim?.key === 'land') {
-      return;
-    }
-    if (this.gait === 'walk' || this.gait === 'run') {
-      this._playCycle(this.gait, vx);
-    } else {
-      this._play('idle');
-      this.sprite.anims.timeScale = 1;
-    }
+    this.groundFrameName = this._frameFor(time, onFloor, body.velocity.x, body.velocity.y, dt, dirIn !== 0);
+    this._applyVisual(time, dt, onFloor);
   }
 
   /** Work out squash, lean and frame, then draw the view. */
-  _applyVisual(time, dt) {
+  _applyVisual(time, dt, onFloor) {
     let tx = 1;
     let ty = 1;
     let angle = 0;
@@ -509,7 +414,13 @@ export class Paddy {
       ty = 1 + 0.10 * wave;
       angle = wave * -10; // a slight eased lean, back to 0 at the end
       this.breathPhase = null;
-    } else if (this.sprite.anims.currentAnim?.key === 'idle') {
+    } else if (time < this.takeoffUntil) {
+      // A little stretch as he pushes off the ground.
+      const wave = Math.sin(Phaser.Math.Clamp(1 - (this.takeoffUntil - time) / MOVE.takeoffTime, 0, 1) * Math.PI);
+      tx = 1 - 0.07 * wave;
+      ty = 1 + 0.12 * wave;
+      this.breathPhase = null;
+    } else if (this.gait === 'idle' && onFloor) {
       if (this.breathPhase === null) this.breathPhase = 0;
       else this.breathPhase += dt * 7;
       const breath = Math.sin(this.breathPhase) * MOVE.breathAmount;
@@ -517,6 +428,16 @@ export class Paddy {
       ty = 1 + breath;
     } else {
       this.breathPhase = null;
+    }
+    // Moving on the ground: lean into speeding up, lean back when braking,
+    // and a small squash while skidding through a turn.
+    if (!pose && onFloor && (this.gait === 'walk' || this.gait === 'run')) {
+      angle = Phaser.Math.Clamp(this.leanAmt * this.facing / 2700, -1, 1) * MOVE.leanDeg;
+      if (time < this.skidUntil) {
+        const w = Math.sin(Phaser.Math.Clamp(1 - (this.skidUntil - time) / 140, 0, 1) * Math.PI);
+        tx *= 1 - 0.1 * w;
+        ty *= 1 + 0.04 * w;
+      }
     }
 
     const rate = pose ? 30 : ((tx === 1 && ty === 1) ? 14 : 20);
@@ -527,7 +448,7 @@ export class Paddy {
       this.visSY = 1;
     }
     if (snapAngle) this.visAngle = angle;
-    else this.visAngle = approach(this.visAngle, angle, 900 * dt);
+    else this.visAngle = approach(this.visAngle, angle, (pose ? 900 : (inDouble ? 600 : 160)) * dt);
     if (Math.abs(this.visAngle) < 0.2 && angle === 0) this.visAngle = 0;
 
     // Keep the physics body matched to the visible size (same as before).
@@ -539,7 +460,17 @@ export class Paddy {
     body.setOffset(MOVE.footX - srcW / 2, MOVE.footY - srcH);
     this.sprite.setScale(MOVE.spriteScale * this.visSX, MOVE.spriteScale * this.visSY);
 
-    this._drawView(frame || this.sprite.frame.name, pivot);
+    this._viewFrame = frame || this.groundFrameName;
+    this._viewPivot = pivot;
+  }
+
+  /**
+   * Draw him. Called after the physics step each frame (not before it), so
+   * the picture is always exactly where the body is and the camera sees the
+   * same position - no one-frame lag that shows up as a shimmer.
+   */
+  syncView() {
+    this._drawView(this._viewFrame || this.groundFrameName, !!this._viewPivot);
   }
 
   _drawView(frameName, pivot) {
@@ -586,7 +517,7 @@ export class Paddy {
       onFloor: b.onFloor() || b.blocked.down,
       canDouble: this.canDouble,
       facing: this.facing,
-      anim: this.sprite.anims.currentAnim?.key || null,
+      anim: this.gait,
       frameName: this.view.frame.name,
       gait: this.gait,
       crouching: this.crouching,

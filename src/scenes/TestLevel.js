@@ -1,4 +1,4 @@
-import { WORLD, PLATFORMS, MOVE, CAMERA, COMBO } from '../config.js';
+import { GAME, WORLD, PLATFORMS, MOVE, CAMERA, COMBO } from '../config.js';
 import { PracticeTarget, overlaps } from '../targets/PracticeTarget.js';
 import { Paddy } from '../player/Paddy.js';
 import { InputState, hookKeyboard, mountTouchControls, gaitFromStick } from '../input/TouchControls.js';
@@ -37,10 +37,17 @@ export class TestLevel extends Phaser.Scene {
       this,
     );
 
+    // The camera is driven by hand (see _updateCamera) so it can glide with
+    // a steady, time-based ease and lead him in the direction he's running.
     this.cameras.main.setBounds(0, 0, WORLD.width, WORLD.height);
-    this.cameras.main.setDeadzone(CAMERA.deadzoneX, CAMERA.deadzoneY);
-    this.cameras.main.startFollow(this.paddy.sprite, true, CAMERA.lerp, CAMERA.lerp);
-    this.cameras.main.centerOn(WORLD.spawnX, WORLD.height / 2);
+    this.cameras.main.setRoundPixels(false);
+    this._snapCamera();
+    // After the physics step: draw Paddy where his body ended up, then move
+    // the camera, so both use the very same position.
+    this.events.on('postupdate', (time, delta) => {
+      this.paddy.syncView();
+      this._updateCamera(Math.min(delta, 50) / 1000);
+    });
 
     this.inputState = new InputState();
     hookKeyboard(this, this.inputState);
@@ -57,6 +64,37 @@ export class TestLevel extends Phaser.Scene {
       if (!bounced) this.cameras.main.shake(60, 0.002);
     });
     this._exposeDebug();
+  }
+
+  _snapCamera() {
+    const cam = this.cameras.main;
+    const s = this.paddy.sprite;
+    this.lookAhead = 0;
+    this.camVel = 0;
+    this.camX = Phaser.Math.Clamp(s.x - GAME.width / 2, 0, WORLD.width - GAME.width);
+    cam.setScroll(this.camX, 0);
+  }
+
+  /**
+   * Smooth-damp follow: critically damped, so it never overshoots, and it is
+   * written in seconds so it looks identical at 30, 60 or 120 frames a second.
+   * The view leads a little in the direction he is running.
+   */
+  _updateCamera(dt) {
+    if (dt <= 0) return;
+    const s = this.paddy.sprite;
+    const vx = s.body.velocity.x;
+    const wantLead = Phaser.Math.Clamp(vx / MOVE.speed, -1, 1) * CAMERA.lookAhead;
+    this.lookAhead += (wantLead - this.lookAhead) * (1 - Math.exp(-dt / CAMERA.lookAheadTime));
+    const target = Phaser.Math.Clamp(s.x + this.lookAhead - GAME.width / 2, 0, WORLD.width - GAME.width);
+    const omega = 2 / CAMERA.smoothTime;
+    const x = omega * dt;
+    const decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+    const change = this.camX - target;
+    const temp = (this.camVel + omega * change) * dt;
+    this.camVel = (this.camVel - omega * temp) * decay;
+    this.camX = target + (change + temp) * decay;
+    this.cameras.main.setScroll(this.camX, 0);
   }
 
   _drawBackdrop() {
@@ -174,7 +212,6 @@ export class TestLevel extends Phaser.Scene {
         this.paddy.visSX = 1;
         this.paddy.visSY = 1;
         this.paddy.gait = 'idle';
-        this.paddy.walkLeadUntil = 0;
         this.paddy.combat.clear();
         this.paddy.combat.holdFrom = null;
         this.paddy.combat.pending = null;
@@ -182,7 +219,9 @@ export class TestLevel extends Phaser.Scene {
         this.paddy.dodge.active = false;
         this._endHitStop();
         this.paddy._setCrouching(false);
-        this.paddy._play('idle', false);
+        this.paddy.stridePhase = 0;
+        this.paddy.accelNow = MOVE.startAccel;
+        this._snapCamera();
       },
       startLog: () => { this._paddyLog = []; this._paddyLogging = true; },
       stopLog: () => { this._paddyLogging = false; return this._paddyLog || []; },

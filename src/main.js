@@ -11,7 +11,11 @@ const config = {
   backgroundColor: GAME.backgroundColor,
   pixelArt: false,
   antialias: true,
-  roundPixels: true,
+  // Smooth sub-pixel drawing: whole-pixel snapping makes a scrolling,
+  // scaled-up game shimmer and step.
+  roundPixels: false,
+  // Never let one long frame (a slow tab, a hiccup) jump the game ahead.
+  fps: { min: 30, target: 60, smoothStep: true },
   audio: { noAudio: true },
   scale: {
     mode: Phaser.Scale.FIT,
@@ -22,6 +26,9 @@ const config = {
     arcade: {
       gravity: { y: MOVE.gravity },
       debug: false,
+      // Move by the real time each frame took (not a fixed 60Hz tick), so a
+      // 120Hz iPhone, a 60Hz laptop and a slow frame all move him the same.
+      fixedStep: false,
     },
   },
   scene: [BootScene, TestLevel],

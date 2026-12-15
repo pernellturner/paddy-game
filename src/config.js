@@ -32,8 +32,15 @@ export const PLATFORMS = [
 
 export const MOVE = {
   speed: 350,
-  accel: 3000, // reaches top speed in about 0.12s
-  decel: 3600, // stops in about 0.1s
+  // Ground acceleration is "soft start, firm middle": it begins at startAccel,
+  // ramps up to accel at jerk px/s per second, so the first frame never
+  // kicks. Top speed is reached in about 0.14s.
+  startAccel: 1400,
+  accel: 2700,
+  decel: 3400,    // letting go stops in about 0.1s
+  turnDecel: 5200, // reversing: a quick skid, not a flip or a slide
+  jerk: 40000,
+  skidSpeed: 200, // reversing faster than this kicks up dust and a little squash
   airAccel: 2200,
   airDecel: 1400,
   gravity: 1750,
@@ -69,8 +76,18 @@ export const MOVE = {
   runFrames: [0, 2, 3, 4, 5, 6],
   idleSpeedIn: 22,   // drop to idle below this
   idleSpeedOut: 40,  // leave idle above this
-  runSpeedIn: 230,   // start the run cycle above this
-  runSpeedOut: 185,  // return to walk below this
+  runSpeedIn: 240,   // switch the leg frames walk -> run above this speed
+  runSpeedOut: 200,  // ...and back to walk below this (a gap stops flicker)
+  // Legs move by distance travelled, not by a clock, so feet don't skate.
+  // Pixels of ground covered per full leg cycle (walk 5 frames, run 6 frames).
+  walkStride: 72,
+  runStride: 131,
+  walkCpsMin: 1.2, walkCpsMax: 3.6, // leg cycles per second limits
+  runCpsMin: 1.5, runCpsMax: 3.8,
+  jumpFrameSwap: 70, // ms of the first jump frame before the second
+  takeoffTime: 110,  // little stretch as he leaves the ground
+  landPoseMaxSpeed: 140, // landing running? skip the landing crouch pose
+  leanDeg: 3.5,      // forward lean when speeding up, back when braking
   runAnimThreshold: 40,
   walkLead: 120, // ms of walk after leaving idle before a run can start
   doubleJumpBlend: 180, // ms to ease into the second jump
@@ -81,13 +98,23 @@ export const MOVE = {
 
 
 export const CAMERA = {
-  lerp: 0.12,
-  deadzoneX: 70,
-  deadzoneY: 40,
+  smoothTime: 0.15,    // seconds for the camera to settle onto its target
+  lookAhead: 85,       // px the view leads in the running direction
+  lookAheadTime: 0.30, // seconds for the lead to ease in and out
 };
 
 export const TOUCH = {
   stickRadius: 56,
+  // Continuous stick: nothing below stickOn counts (stickOff once moving, so
+  // a shaky thumb can't stutter at the edge), then speed rises smoothly to
+  // full at stickFull. A light push walks, a firm push runs.
+  stickOn: 0.17,
+  stickOff: 0.10,
+  stickFull: 0.80,
+  stickMinSpeed: 0.18, // fraction of top speed just past the dead zone
+  backlash: 0.04,      // pushes smaller than this (4% of top speed) are ignored: a shaky thumb can't wobble his speed
+  smoothUp: 0.030,     // seconds: thumb-jitter smoothing when pushing out
+  smoothDown: 0.012,   // ...and when easing off (kept short so stops feel instant)
   // Fractions of the stick radius. A light push walks, a firm push runs.
   stickDeadzone: 0.15, // below this, no move
   stickWalkEnd: 0.55,  // 0.15–0.55 = walk

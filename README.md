@@ -18,6 +18,7 @@ On a phone, turn it sideways. A stick is on the left; Attack and Jump are on the
 - Movement: snappy run, coyote time, jump buffer, short/long jumps, heavier falls, hold down in the air to fast-fall, double jump.
 - Dodge: keyboard C or L; on touch, a quick sideways flick of the stick (centre to edge in about 120ms). Ground roll, or a once-per-jump air dash.
 - Swipe combo (one button, timing-based): tap on the beat for Paw Swipe -> Rising Rake -> Pounce Finisher. Tap, pause, tap = Twirl Swipe. Tap, tap, pause, tap = Paw Flurry. Too early taps don't count; too late starts over. In the air: Air Swipe -> Air Rake -> Spin Slam, with a little hang. Hold swipe until the ring fills and let go = Sky Launcher.
+- Running (smoothness pass): the stick is analog, so speed blends continuously from a creep to a full run, with a dead zone, a backlash filter and light smoothing so thumb jitter can't stutter him. Soft-start acceleration, firm braking, a quick skid on reversals. Movement uses real frame time (no fixed 60Hz tick), so 30, 60 and 120Hz screens move him identically. He is drawn after the physics step, the camera eases with a time-based critically damped follow and leads in the running direction, and pixel snapping is off. Leg frames advance by distance travelled (no skating) and walk and run hand over mid-stride.
 - Hit-freeze, screen shake, code-drawn slash arcs and sparks, combo counter with D/C/B/A/S style rank (top right).
 - Timing numbers live in `src/config.js` (MOVES, COMBO, DODGE, TOUCH).
 
