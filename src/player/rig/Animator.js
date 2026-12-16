@@ -180,6 +180,30 @@ function bounceAt(p) {
   return 0.5 + 0.5 * Math.cos(Math.PI * ((q - up) / (1 - up)));
 }
 
+/**
+ * Pernell's own jump drawings (made in Venice). Same canvas, foot line and
+ * eye position as the gallop drawings, so he stays the same size.
+ * Grounded drawings (1, 2, 6, 7, 8) stand on the foot line; the airborne
+ * ones (3, 4, 5) are lined up by the body so the switch between them is smooth.
+ */
+const VJUMP = {
+  frames: 8,
+  cellW: 384,
+  cellH: 254,
+  footX: 143,
+  footY: 245,
+  crouchT: 0.034,    // drawing 1, the coil, for about two frames
+  launchVy: -430,   // drawing 2 while he is still pushing up hard
+  apexVy: 150,      // drawing 4 while his up/down speed is small (near the top)
+  fallVy: 170,      // drawing 5 once he is clearly dropping
+  runVx: 60,        // landing while moving faster than this = running landing
+  runLandT: 0.034,  // running landing: drawing 6 for about two frames
+  land6: 0.05,      // stopped landing: touchdown
+  land7: 0.09,      // ...settling onto all fours
+  land8: 0.08,      // ...low crouch only after a heavy fall
+  heavyVy: 640,
+};
+
 export class Animator {
   constructor(paddy) {
     this.p = paddy;
@@ -187,6 +211,7 @@ export class Animator {
     this.scale = MOVE.spriteScale;
     this.rig = new PaddyRig(paddy.scene, this.scale);
     this._initVenice();
+    this._initVJump();
     this.phase = 0;
     this.g = 0;
     this.moving = 0;
@@ -295,6 +320,108 @@ export class Animator {
     img.setScale(rig.root.scaleX, rig.root.scaleY);
     img.setAlpha(w * rig.root.alpha);
     rig.root.setAlpha(1 - w);
+  }
+
+  _initVJump() {
+    const scene = this.scene;
+    this.vj = null;
+    if (!scene.textures.exists('paddyVeniceJump')) return;
+    const tex = scene.textures.get('paddyVeniceJump');
+    for (let i = 0; i < VJUMP.frames; i++) {
+      const k = 'vj' + i;
+      if (!tex.has(k)) tex.add(k, 0, i * VJUMP.cellW, 0, VJUMP.cellW, VJUMP.cellH);
+    }
+    this.vj = scene.add.image(0, 0, 'paddyVeniceJump', 'vj0');
+    this.vj.setOrigin(VJUMP.footX / VJUMP.cellW, VJUMP.footY / VJUMP.cellH);
+    this.vj.setDepth(10.2);
+    this.vj.setVisible(false);
+    this.vjFloor = true;
+    this.vjAirT = 0;
+    this.vjLand = null;   // null, 'run' or 'stop'
+    this.vjLandT = 0;
+    this.vjHeavy = false;
+    this.vjW = 0;         // how much of the jump drawing is showing
+    this.vjIdx = 0;
+    this.vjFall = 0;
+  }
+
+  /**
+   * Jump drawings, picked by what his body is doing (never by a fixed clock,
+   * and never holding up the jump itself):
+   *   take-off: 1 briefly, then 2 while pushing up hard, 3 rising, 4 near the top
+   *   falling:  5, dipping down toward the ground, until he touches down
+   *   landing while moving: 6 for a blink, straight back into gallop / walk
+   *   landing standing: 6 -> 7 (-> 8 only after a heavy fall) -> standing
+   * Swipes, rolls and the double-jump flip stay on the puppet; afterwards the
+   * drawings pick up again from his current speed.
+   */
+  _vjump(dt, st, mode) {
+    if (!this.vj) return;
+    const rig = this.rig;
+    const landed = st.onFloor && !this.vjFloor;
+    const left = !st.onFloor && this.vjFloor;
+    this.vjFloor = st.onFloor;
+    if (left) { this.vjAirT = 0; this.vjLand = null; this.vjFall = 0; }
+    if (!st.onFloor) this.vjAirT += dt;
+    if (landed) {
+      this.vjLandT = 0;
+      this.vjLand = Math.abs(st.vx) > VJUMP.runVx ? 'run' : 'stop';
+      this.vjHeavy = (st.lastVy || 0) > VJUMP.heavyVy;
+    }
+    if (this.vjLand) {
+      this.vjLandT += dt;
+      const moving = Math.abs(st.vx) > VJUMP.runVx;
+      const total = this.vjLand === 'run' ? VJUMP.runLandT
+        : VJUMP.land6 + VJUMP.land7 + (this.vjHeavy ? VJUMP.land8 : 0);
+      if (!st.onFloor || this.vjLandT >= total) this.vjLand = null;
+      else if (this.vjLand === 'stop' && moving && this.vjLandT > VJUMP.land6) this.vjLand = null;
+    }
+    const busy = mode === 'roll' || mode === 'dash' || mode === 'charge' || mode.startsWith('act:')
+      || (st.djAge !== null && st.djAge !== undefined);
+    let idx = -1;
+    if (!busy) {
+      if (!st.onFloor) {
+        const vy = st.vy;
+        if (vy > VJUMP.fallVy) this.vjFall = 1;
+        if (this.vjAirT < VJUMP.crouchT && vy < 0) idx = 0;
+        else if (vy < VJUMP.launchVy) idx = 1;
+        else if (vy < -VJUMP.apexVy) idx = 2;
+        else if (!this.vjFall && vy <= VJUMP.fallVy) idx = 3;
+        else idx = 4;
+      } else if (this.vjLand === 'run') {
+        idx = 5;
+      } else if (this.vjLand === 'stop') {
+        const t = this.vjLandT;
+        if (t < VJUMP.land6) idx = 5;
+        else if (t < VJUMP.land6 + VJUMP.land7) idx = 6;
+        else idx = 7;
+      }
+    }
+    const img = this.vj;
+    // clean swaps: the drawings and the puppet never sit half on top of
+    // each other (a cross-fade reads as a ghost / double image)
+    if (idx >= 0) {
+      this.vjIdx = idx;
+      this.vjW = 1;
+    } else {
+      this.vjW = 0;
+    }
+    const galOn = !!(this.vg && this.vg.visible);
+    if (this.vjW <= 0) {
+      img.setVisible(false);
+      rig.root.setAlpha(galOn ? 1 - this.vgW : 1);
+      return;
+    }
+    img.setFrame('vj' + this.vjIdx);
+    img.setVisible(true);
+    img.setRotation(0);
+    img.setPosition(st.x, st.y);
+    img.setScale(rig.root.scaleX, rig.root.scaleY);
+    const w = this.vjW;
+    const base = rig.root.alpha; // puppet alpha left by the gallop drawings (1 unless galloping)
+    img.setAlpha(w * (galOn ? 1 : base));
+    rig.root.setAlpha(base * (1 - w));
+    if (galOn) this.vg.setAlpha(this.vg.alpha * (1 - w));
   }
 
   get root() {
@@ -823,6 +950,7 @@ export class Animator {
     this.last = F;
     rig.render(F, { x: st.x, y: st.y, facing: this.visFacing }, dt);
     this._venice(dt, st, mode);
+    this._vjump(dt, st, mode);
     return F;
   }
 
