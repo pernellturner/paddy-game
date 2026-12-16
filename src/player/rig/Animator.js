@@ -19,16 +19,66 @@ export const GAIT = {
   walkOffsets: { nh: 0.0, nf: 0.25, fh: 0.5, ff: 0.75 },
   runOffsets: { nh: 0.0, fh: 0.9, nf: 0.42, ff: 0.52 },
   walkDuty: 0.62,   // fraction of the cycle each paw is on the ground
-  runDuty: 0.28,
+  runDuty: 0.3,
   walkCycle: 84,    // body travel per full leg cycle (source px)
-  runCycle: 215,
+  runCycle: 220,   // ~0.35s per stride at full speed (350 px/s)
   gallopFrom: 170,  // speed (px/s) where the walk starts turning into a gallop
   gallopTo: 280,
   walkLift: 7,
   runLift: 14,
   walkDrop: 3,      // body sits a little lower when moving (bent legs)
-  runDrop: 4,
+  runDrop: 8,
+  // Where each paw's stance is centred in the gallop (source px, - = further
+  // back): hind paws land under the belly and push far behind the hips,
+  // front paws reach out ahead and pull back under the chest.
+  runCenter: { nh: -14, fh: -14, nf: -14, ff: -14 },
 };
+
+/**
+ * The flight path of a paw in the gallop, in the body's own space.
+ * Keys are [s, dx, lift, curl]: early keys are measured from the lift-off
+ * point, late keys from the landing point. curl bends the paw (+ = toes
+ * flicked back, - = reaching flat). Front paws flick up and back, tuck under
+ * the chest, then reach far forward and pull back onto the ground. Hind paws
+ * kick out behind (the push), fold under the belly and swing forward to land.
+ */
+const SWING = {
+  front: [[0, 0, 0, 0.2], [0.2, -3, 11, 1.4], [0.5, 2, 19, 1.3], [0.78, 14, 11, -0.35], [1, 0, 0, 0]],
+  hind: [[0, 0, 0, 0.3], [0.15, -6, 6, 0.5], [0.5, 6, 9, 0.9], [0.8, 10, 6, 0.15], [1, 0, 0, 0]],
+};
+
+/** Smooth (Hermite) path through the SWING keys. Returns [x, lift, curl]. */
+function gallopSwing(keys, s, fromX, toX, endSlope) {
+  const P = keys.map(([ks, dx, dy, c], i) => {
+    let base;
+    if (i === 0 || ks < 0.4) base = fromX;
+    else if (i === keys.length - 1 || ks > 0.6) base = toX;
+    else base = lerp(fromX, toX, 0.5);
+    return [ks, base + dx, dy, c];
+  });
+  let i = 0;
+  while (i < P.length - 2 && s > P[i + 1][0]) i++;
+  const p0 = P[i];
+  const p1 = P[i + 1];
+  const h = p1[0] - p0[0];
+  const t = clamp((s - p0[0]) / h, 0, 1);
+  const last = P.length - 1;
+  const tan = (k, j) => {
+    if ((k === 0 || k === last) && j === 1) return endSlope;
+    if (k === 0) return (P[1][j] - P[0][j]) / P[1][0];
+    if (k === last) return (P[k][j] - P[k - 1][j]) / (P[k][0] - P[k - 1][0]);
+    return (P[k + 1][j] - P[k - 1][j]) / (P[k + 1][0] - P[k - 1][0]);
+  };
+  const t2 = t * t;
+  const t3 = t2 * t;
+  const h00 = 2 * t3 - 3 * t2 + 1;
+  const h10 = t3 - 2 * t2 + t;
+  const h01 = -2 * t3 + 3 * t2;
+  const h11 = t3 - t2;
+  const out = [];
+  for (let j = 1; j <= 3; j++) out.push(h00 * p0[j] + h10 * h * tan(i, j) + h01 * p1[j] + h11 * h * tan(i + 1, j));
+  return out;
+}
 
 function clamp(v, a, b) {
   return Math.max(a, Math.min(b, v));
@@ -146,7 +196,8 @@ export class Animator {
           tx = neutral;
         }
         const dd = tx - neutral;
-        const tooFar = dd < -(stanceHalf + 12) || dd > stanceHalf + 14;
+        const cdd = dd - (movingNow ? GAIT.runCenter[n] * g : 0);
+        const tooFar = cdd < -(stanceHalf + 12) || cdd > stanceHalf + 14;
         const settle = !movingNow && this.moving < 0.5 && Math.abs(dd) > 5 && !this._anySwinging(n);
         // a real paw lifts as soon as the leg is fully stretched, so it never drags
         const stretched = movingNow && this._beyondReach(n, tx, ty, spine) > -0.5;
@@ -154,11 +205,19 @@ export class Animator {
           leg.mode = 'swing';
           leg.s = 0;
           leg.fromX = tx;
+          leg.liftCurl = leg.lastCurl || 0;
+          leg.liftLp = lp; // the flight always runs from here to its next beat
           leg.settle = !movingNow;
         }
       }
       if (leg.mode === 'swing') {
-        const target = neutral + (movingNow ? stanceHalf * 0.92 : 0);
+        const center = movingNow ? GAIT.runCenter[n] * g : 0;
+        let target = neutral + center + (movingNow ? stanceHalf * 0.92 : 0);
+        if (movingNow && g > 0.01) {
+          // never aim a landing further than this leg can comfortably reach
+          const xr = this._reachX(n, groundY, spine) - 3;
+          if (target > xr) target = lerp(target, xr, g);
+        }
         let rate = (spL / cyc) / Math.max(0.2, 1 - duty);
         if (leg.settle || !movingNow) rate = Math.max(rate, 1 / 0.16);
         leg.s += rate * dt;
@@ -166,12 +225,30 @@ export class Animator {
           const se = (lp - duty) / (1 - duty);
           if (se > leg.s) leg.s += (se - leg.s) * Math.min(1, dt * 12);
         }
+        if (movingNow && g > 0.01 && !leg.settle && leg.liftLp !== undefined) {
+          // gallop: the paw lands exactly on its beat (lp wraps to 0), so the
+          // four paws keep a steady rhythm even when one has to lift early
+          const span = Math.max(0.12, 1 - leg.liftLp);
+          const prog = lp >= leg.liftLp ? (lp - leg.liftLp) / span : 1;
+          leg.s = lerp(leg.s, Math.max(leg.s, prog), g);
+        }
         const s = Math.min(1, leg.s);
         const e = s * s * (3 - 2 * s);
         tx = leg.fromX + (target - leg.fromX) * e;
         const h = leg.settle ? 4 : lift;
         ty = groundY - h * Math.sin(Math.PI * s);
         curl = Math.sin(Math.PI * s) * (info.front ? 1.1 : 0.75);
+        if (g > 0.001 && movingNow && !leg.settle) {
+          // gallop: blend toward the big reaching flight path
+          const endSlope = -0.45 * (1 - duty) * cyc;
+          const gs = gallopSwing(info.front ? SWING.front : SWING.hind, s, leg.fromX, target, endSlope);
+          tx = lerp(tx, gs[0], g);
+          ty = lerp(ty, groundY - gs[1], g);
+          curl = lerp(curl, gs[2], g);
+          // start the flight from the paw angle it pushed off with
+          const k = 1 - smooth01(s / 0.3);
+          curl += ((leg.liftCurl || 0) - SWING[info.front ? 'front' : 'hind'][0][3] * g) * k * g;
+        }
         if (leg.s >= 1) {
           leg.mode = 'stance';
           ty = groundY;
@@ -184,7 +261,7 @@ export class Animator {
             if (this._beyondReach(n, tx, ty, spine) > 0) {
               const L = this.rig.legs[n];
               const hip = spine.map(L.srcTop[0], L.srcTop[1]);
-              const R = L.reach * 0.985 + L.l3 - 0.6;
+              const R = L.reach * (0.985 - 0.045 * this.g) + L.l3 - 0.6;
               const dy = ty - hip[1];
               tx = hip[0] + Math.sign(tx - hip[0]) * Math.sqrt(Math.max(0, R * R - dy * dy));
             }
@@ -193,6 +270,7 @@ export class Animator {
         }
       }
       out[n] = this._footIK(n, [tx, ty], curl, spine);
+      leg.lastCurl = this._lastPawW - this.rig.legs[n].w3;
       if (leg.mode === 'stance') {
         // how far the drawn toe is from where it's planted (should be ~0)
         const toe = this.rig.toeOf(n, out[n], spine);
@@ -251,7 +329,9 @@ export class Animator {
     let pawW = L.w3 + curl;
     let ax = toe[0] - Math.cos(pawW) * L.l3;
     let ay = toe[1] - Math.sin(pawW) * L.l3;
-    const r = L.reach * 0.985;
+    // In the gallop the knee never goes fully straight (a dead-straight leg
+    // flips angle wildly for tiny moves, which reads as twitching).
+    const r = L.reach * (0.985 - 0.045 * this.g);
     const d = Math.hypot(ax - hip[0], ay - hip[1]);
     if (d > r) {
       // heel lifts: ankle on a circle around the toe, as close as it can reach
@@ -265,7 +345,13 @@ export class Animator {
         const my = hip[1] + (a * dy) / D;
         const c1 = [mx + (hh * dy) / D, my - (hh * dx) / D];
         const c2 = [mx - (hh * dy) / D, my + (hh * dx) / D];
-        const c = c1[1] < c2[1] ? c1 : c2;
+        let c = c1[1] < c2[1] ? c1 : c2;
+        if (this.g > 0.01) {
+          // gallop: roll onto the toes smoothly from where the heel was
+          const e1 = Math.hypot(c1[0] - ax, c1[1] - ay);
+          const e2 = Math.hypot(c2[0] - ax, c2[1] - ay);
+          c = e1 < e2 ? c1 : c2;
+        }
         ax = c[0];
         ay = c[1];
         pawW = Math.atan2(toe[1] - ay, toe[0] - ax);
@@ -275,14 +361,48 @@ export class Animator {
         this.stats.maxOver = Math.max(this.stats.maxOver, D - r - L.l3);
       }
     }
+    this._lastPawW = pawW;
     return rig.solveLeg(n, [ax, ay], pawW, spine);
+  }
+
+  _smoothLegs(legs, dt, st, mode) {
+    const prev = this._prevLegs;
+    const event = this.eventT !== undefined && this.t - this.eventT < 0.12;
+    const out = {};
+    for (const n of LEG_NAMES) {
+      const l = legs[n];
+      const p = prev && prev[n];
+      const planted = st.onFloor && mode === 'ground' && this.legs[n].mode === 'stance';
+      const active = (this.g > 0.01 && !planted) || event;
+      if (!p || !l || !active || mode === 'roll') {
+        out[n] = l;
+        continue;
+      }
+      // near touchdown the limit opens up so the paw always arrives exactly
+      const lg = this.legs[n];
+      const late = lg.mode === 'swing' ? clamp((lg.s - 0.6) / 0.35, 0, 1) : 0;
+      const max = (event ? 0.28 : 0.45) * (1 + 4 * late) * dt * 60;
+      const step = (from, to) => wrapAngle(from + clamp(wrapAngle(to - from), -max, max));
+      out[n] = { a1: step(p.a1, l.a1), a2: step(p.a2, l.a2), a3: step(p.a3, l.a3) };
+    }
+    this._prevLegs = out;
+    return out;
+  }
+
+  // Furthest forward (source px) this paw can touch the ground at height y.
+  _reachX(n, y, spine) {
+    const L = this.rig.legs[n];
+    const hip = spine.map(L.srcTop[0], L.srcTop[1]);
+    const R = L.reach * (0.985 - 0.045 * this.g) + L.l3;
+    const dy = y - hip[1];
+    return hip[0] + Math.sqrt(Math.max(0, R * R - dy * dy));
   }
 
   // How far (source px) the toe is past what the leg can reach. Negative = fine.
   _beyondReach(n, tx, ty, spine) {
     const L = this.rig.legs[n];
     const hip = spine.map(L.srcTop[0], L.srcTop[1]);
-    return Math.hypot(tx - hip[0], ty - hip[1]) - (L.reach * 0.985 + L.l3);
+    return Math.hypot(tx - hip[0], ty - hip[1]) - (L.reach * (0.985 - 0.045 * this.g) + L.l3);
   }
 
   // ------------------------------------------------------------- update
@@ -324,6 +444,7 @@ export class Animator {
       headFlip = t > 0.22 && t < 0.5;
       turnSquash = Math.sin(Math.PI * t);
       if (before < 0.5 && t >= 0.5) {
+        this.eventT = this.t;
         this._plantAll(st.x, this.visFacing);
         this.wasMoving = false; // pick up the stride again cleanly
         rig.resetSprings(false);
@@ -350,7 +471,11 @@ export class Animator {
       }
       this._plantAll(st.x, this.visFacing, this.last ? toes : null);
     }
-    if (!st.onFloor && this.wasFloor) this.airT = 0;
+    if (!st.onFloor && this.wasFloor) {
+      this.airT = 0;
+      this.eventT = this.t;
+    }
+    if (st.onFloor && !this.wasFloor) this.eventT = this.t;
     this.wasFloor = st.onFloor;
     this.landT += dt;
     this.airT += dt;
@@ -366,12 +491,13 @@ export class Animator {
     }
     if (mode === 'roll') {
       const u = st.dodge.progress;
-      const w = u < 0.12 ? smooth01(u / 0.12) : (u > 0.8 ? 1 - smooth01((u - 0.8) / 0.2) : 1);
+      const w = u < 0.12 ? smooth01(u / 0.12) : (u > 0.58 ? 1 - smooth01((u - 0.58) / 0.22) : 1);
       const tuck = GROUND.rollTuck;
       B = mix(B, tuck, w);
-      // one even tumble (a gentle ease only at the end), done before he uncurls
-      const su = clamp((u - 0.06) / 0.72, 0, 1);
-      B.spin = Math.PI * 2 * (su + 0.25 * su * (1 - su));
+      // one even tumble at a steady speed, finished before he uncurls (so he
+      // never seems to sit up on his bottom at the end)
+      const su = clamp((u - 0.04) / 0.6, 0, 1);
+      B.spin = Math.PI * 2 * su;
       B.legs = tuck.legs;
       B.legW = w;
     } else if (mode === 'dash') {
@@ -453,11 +579,18 @@ export class Animator {
       legs[n] = blendLeg(legs[n], a, w);
     }
 
+    // No leg may snap: in the gallop (and just after a landing, take-off or
+    // turn re-plant) a paw in the air can only turn so far in one frame.
+    legs = this._smoothLegs(legs, dt, st, mode);
+
     const R = {
       x: val(B, 'x'), y: val(B, 'y'), pitch: val(B, 'pitch'), bend: val(B, 'bend'), stretch: val(B, 'stretch'),
       rear: val(B, 'rear'), head: val(B, 'head'), tail: val(B, 'tail'), tailCurl: val(B, 'tailCurl'),
       spin: val(B, 'spin') + this.djSpin, sx: val(B, 'sx'), sy: val(B, 'sy'), headLevel: val(B, 'headLevel'),
       tailWave: B.tailWave || this.flick, tailWavePhase: B.tailWavePhase || this.t * 9,
+      // gallop: a calmer, heavier tail that follows through instead of ringing
+      tailDamp: st.onFloor ? lerp(0.55, 0.95, this.g) : 0.55,
+      tailBounce: st.onFloor ? lerp(1, 0.3, this.g) : 1,
       legs, flip, headFlip,
       front: B.front || null,
     };
@@ -498,13 +631,17 @@ export class Animator {
     // gallop: back bunches and stretches, nose tips, body rises and dips
     const ga = g * m;
     const wa = (1 - g) * m;
-    B.pitch = ga * 0.07 * Math.sin(ph - 0.3 * Math.PI * 2) + wa * 0.015 * Math.sin(ph * 2);
-    B.stretch = 1 + ga * 0.055 * Math.cos(ph - 0.38 * Math.PI * 2);
-    B.bend = -ga * 0.14 * Math.cos(ph - 0.38 * Math.PI * 2) + wa * 0.02 * Math.sin(ph);
-    B.y = -ga * 2.4 * Math.cos(2 * (ph - 0.35 * Math.PI * 2)) + wa * 1.0 * Math.cos(2 * ph)
+    // Gallop beat: back paws down 0-0.4, flying stretched out ~0.44, front
+    // paws down 0.48-0.88, flying bunched up ~0.94.
+    const T = Math.PI * 2;
+    B.pitch = -ga * 0.085 * Math.sin(ph - 0.05 * T) + wa * 0.015 * Math.sin(ph * 2);
+    B.stretch = 1 + ga * 0.1 * Math.cos(ph - 0.42 * T);
+    B.bend = -ga * 0.2 * Math.cos(ph - 0.42 * T) + wa * 0.02 * Math.sin(ph);
+    B.y = -ga * (2.2 * Math.cos(2 * (ph - 0.43 * T)) + 1.2 * Math.cos(ph - 0.43 * T)) + wa * 1.0 * Math.cos(2 * ph)
       + m * lerp(GAIT.walkDrop, GAIT.runDrop, g);
-    B.headLevel = 0.55 + 0.35 * m;
-    B.tail = 0.55 * ga + 0.2 * wa;
+    B.headLevel = 0.55 + 0.35 * m - 0.2 * ga; // gallop: head mostly steady, neck stays joined
+    // tail rides up and down a beat behind the body (follow-through)
+    B.tail = 0.55 * ga + 0.2 * wa + ga * 0.16 * Math.sin(ph - 0.2 * T);
     B.head = 0.03 * m;
     // lean into speeding up / back when braking
     const lean = clamp((st.lean * this.visFacing) / 2700, -1, 1);

@@ -170,6 +170,14 @@ for name, L in LEGS.items():
     pieces[name + '_paw'] = (leg_rgb, main_blob(full * paw_w * (s_knee > 0), ankle), ankle)
 
 pieces['head'] = (RGB, head_alpha, HEAD_PIVOT)
+# Collar: a soft patch of the fur just behind the back of the neck that moves
+# with the head (drawn under it). At rest it matches the body exactly; when the
+# head lifts or tilts it covers the little gap that would open at the nape.
+_cd = np.sqrt(((XX - 150) / 14.0) ** 2 + ((YY - 45) / 12.0) ** 2)
+# only solid fur (no see-through outline pixels, which carry odd colours)
+_solid = cv2.GaussianBlur((A > 0.92).astype(np.float32), (3, 3), 0.8) * (A > 0.92)
+collar_alpha = _solid * np.clip((1 - _cd) * 3.0, 0, 1)   # also backs the head's soft cut
+pieces['collar'] = (RGB, collar_alpha, HEAD_PIVOT)
 
 # ---------------------------------------------------------------- tail strip
 TAIL_LINE = [(73, 63), (70, 72), (66, 86), (62, 100), (56, 111), (45, 119), (30, 123), (15, 126), (2, 127)]

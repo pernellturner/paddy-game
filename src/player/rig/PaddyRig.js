@@ -185,6 +185,8 @@ export class PaddyRig {
     // Body: a bendy strip along the spine.
     this.body = scene.add.rope(0, 0, 'paddyRig', 'body', SPINE.points, true);
     this.root.add(this.body);
+    // nape patch that rides with the head so the neck never shows a gap
+    this.collar = meta.frames.collar ? piece('collar') : null;
     this.head = piece('head');
     // Front-of-chest versions of the front legs' tops, shown while swiping.
     this.frontUp = {};
@@ -347,6 +349,12 @@ export class PaddyRig {
     this.head.y = hp[1];
     this.head.rotation = this.headAng + spin;
     this.head.scaleX = R.headFlip ? -1 : 1;
+    if (this.collar) {
+      this.collar.x = hp[0];
+      this.collar.y = hp[1];
+      this.collar.rotation = this.head.rotation;
+      this.collar.scaleX = this.head.scaleX;
+    }
 
     // Legs
     for (const name of Object.keys(this.legs)) {
@@ -423,13 +431,15 @@ export class PaddyRig {
       const subs = Math.max(1, Math.ceil(h / (1 / 240)));
       const sh = h / subs;
       const accX = Math.max(-6000, Math.min(6000, this.rootAX));
-      const accY = Math.max(-6000, Math.min(6000, this.rootAY));
+      // the gallop's bounce is fast; let the tail ride it instead of ringing
+      const accY = Math.max(-6000, Math.min(6000, this.rootAY)) * (R.tailBounce == null ? 1 : R.tailBounce);
+      const dampK = R.tailDamp == null ? 0.55 : R.tailDamp;
       for (let s = 0; s < subs; s++) {
         for (let j = 0; j < n; j++) {
           const parent = j === 0 ? baseAng + this.tailRest[0] : this.tailW[j - 1] + (this.tailRest[j] - this.tailRest[j - 1]);
           const target = parent + curl * (0.6 + j * 0.12) + (R.tailWave ? R.tailWave * Math.sin(R.tailWavePhase - j * 0.55) : 0);
           const stiff = 900 * (1 - 0.55 * (j / n));
-          const damp = 2 * 0.55 * Math.sqrt(stiff);
+          const damp = 2 * dampK * Math.sqrt(stiff);
           const dx = Math.cos(this.tailW[j]);
           const dy = Math.sin(this.tailW[j]);
           // inertia: the tail lags behind when he speeds up, turns or lands
