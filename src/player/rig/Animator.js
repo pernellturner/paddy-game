@@ -161,7 +161,24 @@ const VENICE = {
   onAt: 0.66,      // switch puppet -> drawings above this run amount
   offAt: 0.5,      // ...and back below this
   fade: 0.012,     // seconds for the cross-fade
+  // bounding arc: how high he lifts (source px, scaled with the sprite),
+  // where the arc is lowest and where it peaks (gallop phase 0..1),
+  // and the gentle nose rock (degrees)
+  bounce: 26,
+  bounceLow: 0.125,  // middle of the two bunched contact drawings (cycle 1, 2)
+  bouncePeak: 0.875, // full stretch, sheet frame 3 (cycle 7)
+  pitchDeg: 4,
+  bounceRamp: 0.15,  // seconds to ease the bounce in or out
 };
+
+// smooth 0..1..0 style curve between two phases, flat at both ends
+function bounceAt(p) {
+  const low = VENICE.bounceLow, peak = VENICE.bouncePeak;
+  const q = frac(p - low);
+  const up = frac(peak - low);
+  if (q < up) return 0.5 - 0.5 * Math.cos(Math.PI * (q / up));
+  return 0.5 + 0.5 * Math.cos(Math.PI * ((q - up) / (1 - up)));
+}
 
 export class Animator {
   constructor(paddy) {
@@ -214,6 +231,8 @@ export class Animator {
     this.vgW = 0;       // 0 = puppet only, 1 = drawings only
     this.vgPhase = 0;   // position in the gallop cycle, 0..1
     this.vgX = null;
+    this.vgB = 0;       // bounce strength, eased in and out
+    this.vgLift = 0;    // current lift in game px
   }
 
   /**
@@ -244,13 +263,34 @@ export class Animator {
     const img = this.vg;
     if (w <= 0) {
       img.setVisible(false);
+      img.setRotation(0);
+      this.vgB = 0;
       rig.root.setAlpha(1);
+      // if he left the gallop while up in the air, let the puppet settle
+      // down from that height instead of dropping in one frame
+      if (this.vgLift > 0.05) {
+        this.vgLift *= Math.max(0, 1 - dt / 0.05);
+        if (this.vgLift < 0.05) this.vgLift = 0;
+        rig.root.y -= this.vgLift;
+      }
       return;
     }
     const idx = Math.floor(this.vgPhase * VENICE.frames) % VENICE.frames;
     img.setFrame('vg' + idx);
     img.setVisible(true);
-    img.setPosition(st.x, st.y);
+    // bounding arc: lowest on the bunched contact drawings, highest at full
+    // stretch. Driven by the continuous phase so it glides every frame.
+    this.vgB += ((this.vgOn ? 1 : 0) - this.vgB) * Math.min(1, dt / VENICE.bounceRamp);
+    const bAmt = smooth01(this.vgB) * w;
+    const lift = bounceAt(this.vgPhase) * VENICE.bounce * bAmt;
+    const eps = 0.002;
+    const slope = (bounceAt(this.vgPhase + eps) - bounceAt(this.vgPhase - eps)) / (2 * eps);
+    const face = rig.root.scaleX < 0 ? -1 : 1;
+    // nose up while rising, level at the top, nose down while coming down
+    const pitch = Math.max(-1, Math.min(1, slope / 2.2)) * VENICE.pitchDeg * bAmt;
+    this.vgLift = lift * Math.abs(rig.root.scaleY);
+    img.setPosition(st.x, st.y - this.vgLift);
+    img.setRotation((-pitch * face * Math.PI) / 180);
     // follow the puppet's size, squash and turn-around squeeze
     img.setScale(rig.root.scaleX, rig.root.scaleY);
     img.setAlpha(w * rig.root.alpha);
