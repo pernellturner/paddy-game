@@ -19,6 +19,8 @@ export class BootScene extends Phaser.Scene {
     // Paddy's puppet pieces (cut from his own art by scripts/make-rig.py)
     this.load.image('paddyRig', 'assets/paddy/rig.png');
     this.load.json('paddyRigMeta', 'assets/paddy/rig.json');
+    // Pernell's own gallop drawings, used while he runs fast
+    this.load.image('paddyVenice', 'assets/paddy/venice-gallop.png');
   }
 
   create() {

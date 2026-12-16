@@ -145,12 +145,31 @@ function frac(v) {
   return v - Math.floor(v);
 }
 
+/**
+ * Pernell's own gallop drawings (made in Venice), used while he runs fast.
+ * The eight drawings are lined up on one canvas: same foot line, same eye
+ * position, scaled to his normal size. Cycle order (sheet frames):
+ * 1, 8, 7, 6, 2, 4, 5, 3.
+ */
+const VENICE = {
+  frames: 8,
+  cellW: 384,
+  cellH: 254,
+  footX: 143,
+  footY: 245,
+  stride: 138,     // game px of ground covered by one full gallop cycle
+  onAt: 0.66,      // switch puppet -> drawings above this run amount
+  offAt: 0.5,      // ...and back below this
+  fade: 0.012,     // seconds for the cross-fade
+};
+
 export class Animator {
   constructor(paddy) {
     this.p = paddy;
     this.scene = paddy.scene;
     this.scale = MOVE.spriteScale;
     this.rig = new PaddyRig(paddy.scene, this.scale);
+    this._initVenice();
     this.phase = 0;
     this.g = 0;
     this.moving = 0;
@@ -176,6 +195,66 @@ export class Animator {
     this.djSpin = 0;
     this.stats = { maxSlip: 0, maxOver: 0 };
     this.slip = {};
+  }
+
+  _initVenice() {
+    const scene = this.scene;
+    this.vg = null;
+    if (!scene.textures.exists('paddyVenice')) return;
+    const tex = scene.textures.get('paddyVenice');
+    for (let i = 0; i < VENICE.frames; i++) {
+      const k = 'vg' + i;
+      if (!tex.has(k)) tex.add(k, 0, i * VENICE.cellW, 0, VENICE.cellW, VENICE.cellH);
+    }
+    this.vg = scene.add.image(0, 0, 'paddyVenice', 'vg0');
+    this.vg.setOrigin(VENICE.footX / VENICE.cellW, VENICE.footY / VENICE.cellH);
+    this.vg.setDepth(10.1);
+    this.vg.setVisible(false);
+    this.vgOn = false;
+    this.vgW = 0;       // 0 = puppet only, 1 = drawings only
+    this.vgPhase = 0;   // position in the gallop cycle, 0..1
+    this.vgX = null;
+  }
+
+  /**
+   * Show the drawn gallop while he runs fast on the ground. The drawings
+   * step on in time with the ground he covers, so the paws keep pace with
+   * his speed. Walking, standing, jumping, rolling and swiping stay on the
+   * puppet, and the change between the two is a very quick fade.
+   */
+  _venice(dt, st, mode) {
+    if (!this.vg) return;
+    const rig = this.rig;
+    const running = mode === 'ground' && st.onFloor;
+    // stay on the puppet until the gallop is well under way, then switch
+    // over quickly so the two pictures don't sit on top of each other
+    // on/off with a gap between the two so the drawings don't flicker
+    const gm = running ? this.g * this.moving : 0;
+    if (!this.vgOn && gm > VENICE.onAt) this.vgOn = true;
+    if (this.vgOn && (gm < VENICE.offAt || !running)) this.vgOn = false;
+    // quick straight cross-fade (under one frame) so the puppet and the
+    // drawings never sit half on top of each other for long
+    const step = dt / VENICE.fade;
+    this.vgW = this.vgOn ? Math.min(1, this.vgW + step) : Math.max(0, this.vgW - step);
+    // advance the cycle by distance covered (only forward travel counts)
+    const dx = this.vgX === null ? 0 : st.x - this.vgX;
+    this.vgX = st.x;
+    if (Math.abs(dx) < 60 && running) this.vgPhase = frac(this.vgPhase + Math.abs(dx) / VENICE.stride);
+    const w = this.vgW;
+    const img = this.vg;
+    if (w <= 0) {
+      img.setVisible(false);
+      rig.root.setAlpha(1);
+      return;
+    }
+    const idx = Math.floor(this.vgPhase * VENICE.frames) % VENICE.frames;
+    img.setFrame('vg' + idx);
+    img.setVisible(true);
+    img.setPosition(st.x, st.y);
+    // follow the puppet's size, squash and turn-around squeeze
+    img.setScale(rig.root.scaleX, rig.root.scaleY);
+    img.setAlpha(w * rig.root.alpha);
+    rig.root.setAlpha(1 - w);
   }
 
   get root() {
@@ -703,6 +782,7 @@ export class Animator {
     }
     this.last = F;
     rig.render(F, { x: st.x, y: st.y, facing: this.visFacing }, dt);
+    this._venice(dt, st, mode);
     return F;
   }
 
