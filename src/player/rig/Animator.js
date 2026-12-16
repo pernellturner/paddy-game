@@ -19,11 +19,11 @@ export const GAIT = {
   walkOffsets: { nh: 0.0, nf: 0.25, fh: 0.5, ff: 0.75 },
   // Rotary gallop: near hind lands, far hind just after, a floating leap,
   // then far front, near front just after, and a bunched-up float.
-  runOffsets: { nh: 0.0, fh: 0.91, ff: 0.5, nf: 0.4 },
+  runOffsets: { nh: 0.0, fh: 0.92, ff: 0.54, nf: 0.46 },
   walkDuty: 0.62,   // fraction of the cycle each paw is on the ground
-  runDuty: 0.27,
+  runDuty: 0.24,
   walkCycle: 84,    // body travel per full leg cycle (source px)
-  runCycle: 220,   // ~0.35s per stride at full speed (350 px/s)
+  runCycle: 250,   // ~0.4s per bound at full speed: fewer, bigger leaps
   gallopFrom: 170,  // speed (px/s) where the walk starts turning into a gallop
   gallopTo: 280,
   walkLift: 7,
@@ -33,41 +33,48 @@ export const GAIT = {
   // Where each paw's stance is centred in the gallop (source px, - = further
   // back): hind paws land under the belly and push far behind the hips,
   // front paws reach out ahead and pull back under the chest.
-  runCenter: { nh: -14, fh: -14, nf: -14, ff: -14 },
+  runCenter: { nh: -10, fh: -10, nf: -3, ff: -3 },
 };
 
 /**
- * The flight path of a paw in the gallop, in the body's own space.
- * Keys are [s, dx, lift, curl]: early keys are measured from the lift-off
- * point, late keys from the landing point. curl bends the paw (+ = toes
- * flicked back, - = reaching flat). Front paws flick up and back, tuck under
- * the chest, then reach far forward and pull back onto the ground. Hind paws
- * kick out behind (the push), fold under the belly and swing forward to land.
+ * The flight path of a paw in the gallop (the real rotary gallop of a cat:
+ * near hind, far hind, stretched-out flight, far front, near front, bunched-up
+ * flight). Keys are [s, frame, dx, dy, curl]:
+ *   'g' keys sit near the ground: dx from the lift-off (early) or landing
+ *       (late) spot, dy = height above the ground;
+ *   'h' keys are measured from the leg's own hip, so the paw rides up with
+ *       the leap: dx forward, dy down.
+ * curl bends the paw (+ = toes folded back, - = reaching flat).
+ * Front paws: flick up and back, fold under the chest in the bunched-up
+ * flight, then reach right out in front in the stretched-out flight and land.
+ * Hind paws: kick right out behind in the stretched-out flight, fold, then
+ * swing far forward under the belly in the bunched-up flight and land.
  */
 const SWING = {
-  front: [[0, 0, 0, 0.2], [0.2, -6, 12, 1.5], [0.5, 4, 20, 1.3], [0.76, 22, 12, -0.5], [1, 0, 0, 0]],
-  hind: [[0, 0, 0, 0.3], [0.17, -13, 5, 0.35], [0.5, 4, 10, 1.0], [0.8, 12, 7, 0.15], [1, 0, 0, 0]],
+  front: [[0, 'g', 0, 0, 0.2], [0.12, 'h', -26, 44, 1.6], [0.42, 'h', -6, 34, 1.7], [0.78, 'h', 52, 36, -0.6], [1, 'g', 0, 0, 0]],
+  hind: [[0, 'g', 0, 0, 0.3], [0.16, 'h', -56, 50, -0.3], [0.5, 'h', -12, 44, 1.0], [0.84, 'h', 30, 44, 0.3], [1, 'g', 0, 0, 0]],
 };
 
 /**
  * The body through one gallop stride (phase 0-1). Columns:
- * [phase, y (+ = lower), pitch (+ = nose down), stretch, bend (+ = arched), head nod]
- * Back paws land at 0 and 0.09 and push off; he floats fully stretched out
- * (0.36-0.5); front paws land at 0.5 and 0.6, the back bunches up and he
- * floats again, gathered, before the back paws come down.
+ * [phase, y (+ = lower), pitch (+ = nose down), stretch, arch (+ = back
+ *  humped), head nod, chest (+ = dips), hip (+ = rump tucked under)]
+ * Back paws land at 0 and 0.08 and drive; he flies stretched out, long and
+ * flat (0.32-0.46); front paws land at 0.46 and 0.54; the back humps up and
+ * he flies again bunched into a ball (0.78-1) before the back paws land.
  */
 const BOUND = [
-  [0.0, -1.5, -0.02, 0.9, 0.24, 0.04],
-  [0.15, 2.0, -0.07, 0.97, 0.12, 0.0],
-  [0.29, -3.0, -0.15, 1.08, -0.04, -0.05],
-  [0.4, -12.0, -0.07, 1.14, -0.17, -0.04],
-  [0.48, 0.5, 0.12, 1.04, 0.04, 0.06],
-  [0.63, 2.5, 0.14, 0.98, 0.1, 0.05],
-  [0.79, -1.0, 0.05, 0.9, 0.22, -0.02],
-  [0.92, -7.0, -0.02, 0.86, 0.3, 0.03],
+  [0.0, -3.0, -0.02, 0.88, 0.5, 0.04, -0.04, 0.32],
+  [0.1, 3.0, 0.02, 0.93, 0.3, 0.02, 0.0, 0.18],
+  [0.22, 1.0, -0.1, 1.06, -0.02, -0.04, -0.06, -0.12],
+  [0.38, -15.0, -0.05, 1.15, -0.2, -0.05, -0.1, -0.24],
+  [0.5, 1.0, 0.12, 1.08, -0.08, 0.06, 0.06, -0.12],
+  [0.62, 4.0, 0.1, 0.98, 0.22, 0.05, 0.1, 0.08],
+  [0.74, 1.5, 0.0, 0.9, 0.48, 0.0, 0.04, 0.26],
+  [0.88, -14.0, -0.04, 0.85, 0.62, 0.02, -0.04, 0.36],
 ];
 
-/** Smooth looping curve through BOUND. Returns [y, pitch, stretch, bend, head]. */
+/** Smooth looping curve through BOUND. Returns [y, pitch, stretch, arch, head, chest, hip]. */
 function boundAt(ph) {
   const n = BOUND.length;
   let i = n - 1;
@@ -83,21 +90,22 @@ function boundAt(ph) {
   if (p < t0) p += 1;
   const t = (p - t0) / (t1 - t0);
   const out = [];
-  for (let j = 1; j < 6; j++) {
+  for (let j = 1; j < BOUND[0].length; j++) {
     const a0 = k0[j], a1 = k1[j], a2 = k2[j], a3 = k3[j];
     out.push(0.5 * (2 * a1 + (-a0 + a2) * t + (2 * a0 - 5 * a1 + 4 * a2 - a3) * t * t + (-a0 + 3 * a1 - 3 * a2 + a3) * t * t * t));
   }
   return out;
 };
 
-/** Smooth (Hermite) path through the SWING keys. Returns [x, lift, curl]. */
-function gallopSwing(keys, s, fromX, toX, endSlope) {
-  const P = keys.map(([ks, dx, dy, c], i) => {
-    let base;
-    if (i === 0 || ks < 0.4) base = fromX;
-    else if (i === keys.length - 1 || ks > 0.6) base = toX;
-    else base = lerp(fromX, toX, 0.5);
-    return [ks, base + dx, dy, c];
+/**
+ * Smooth (Hermite) path through the SWING keys, in body space.
+ * Returns [x, y, curl].
+ */
+function gallopPath(keys, s, fromX, toX, groundY, hip, endSlope) {
+  const P = keys.map(([ks, fr, dx, dy, c], i) => {
+    if (fr === 'h') return [ks, hip[0] + dx, hip[1] + dy, c];
+    const base = i === 0 || ks < 0.5 ? fromX : toX;
+    return [ks, base + dx, groundY - dy, c];
   });
   let i = 0;
   while (i < P.length - 2 && s > P[i + 1][0]) i++;
@@ -108,6 +116,8 @@ function gallopSwing(keys, s, fromX, toX, endSlope) {
   const last = P.length - 1;
   const tan = (k, j) => {
     if ((k === 0 || k === last) && j === 1) return endSlope;
+    if (k === 0 && j === 2) return -60; // lift straight up off the ground
+    if (k === last && j === 2) return 40; // come down onto it
     if (k === 0) return (P[1][j] - P[0][j]) / P[1][0];
     if (k === last) return (P[k][j] - P[k - 1][j]) / (P[k][0] - P[k - 1][0]);
     return (P[k + 1][j] - P[k - 1][j]) / (P[k + 1][0] - P[k - 1][0]);
@@ -120,6 +130,7 @@ function gallopSwing(keys, s, fromX, toX, endSlope) {
   const h11 = t3 - t2;
   const out = [];
   for (let j = 1; j <= 3; j++) out.push(h00 * p0[j] + h10 * h * tan(i, j) + h01 * p1[j] + h11 * h * tan(i + 1, j));
+  out[1] = Math.min(out[1], groundY); // never through the ground
   return out;
 }
 
@@ -287,22 +298,22 @@ export class Animator {
         if (g > 0.001 && movingNow && !leg.settle) {
           // gallop: blend toward the big reaching flight path
           const endSlope = -0.45 * (1 - duty) * cyc;
-          const gs = gallopSwing(info.front ? SWING.front : SWING.hind, s, leg.fromX, target, endSlope);
+          const hip = spine.map(info.srcTop[0], info.srcTop[1]);
+          const keys = info.front ? SWING.front : SWING.hind;
+          const gs = gallopPath(keys, s, leg.fromX, target, groundY, hip, endSlope);
           tx = lerp(tx, gs[0], g);
-          // paws in the air ride up with the leap, then come down to land
-          const ride = (this.boundRise || 0) * 0.75 * (1 - smooth01((s - 0.7) / 0.3));
-          ty = lerp(ty, groundY - gs[1] - ride, g);
+          ty = lerp(ty, gs[1], g);
           curl = lerp(curl, gs[2], g);
           // start the flight from the paw angle it pushed off with
           const k = 1 - smooth01(s / 0.3);
-          curl += ((leg.liftCurl || 0) - SWING[info.front ? 'front' : 'hind'][0][3] * g) * k * g;
+          curl += ((leg.liftCurl || 0) - keys[0][4] * g) * k * g;
         }
         if (leg.s >= 1 && g > 0.01 && movingNow && !leg.settle) {
           // still too high in the leap to touch the ground? keep the paw
           // reaching down a moment longer rather than land it on thin air
           const L = this.rig.legs[n];
           const hip = spine.map(L.srcTop[0], L.srcTop[1]);
-          if (groundY - hip[1] > L.reach * (0.985 - 0.045 * this.g) + L.l3 - 1) leg.s = 0.999;
+          if (groundY - hip[1] > this._r(L) + L.l3 - 1) leg.s = 0.999;
         }
         if (leg.s >= 1) {
           leg.mode = 'stance';
@@ -316,7 +327,7 @@ export class Animator {
             if (this._beyondReach(n, tx, ty, spine) > 0) {
               const L = this.rig.legs[n];
               const hip = spine.map(L.srcTop[0], L.srcTop[1]);
-              const R = L.reach * (0.985 - 0.045 * this.g) + L.l3 - 0.6;
+              const R = this._r(L) + L.l3 - 0.6;
               const dy = ty - hip[1];
               tx = hip[0] + Math.sign(tx - hip[0]) * Math.sqrt(Math.max(0, R * R - dy * dy));
             }
@@ -343,9 +354,9 @@ export class Animator {
    * just lifting and the rest are down, so the first step looks deliberate.
    */
   _startStepping(duty, g, st) {
-    let best = 0;
-    let bestScore = 1e9;
-    for (let k = 0; k < 100; k++) {
+    let best = this.phase;
+    let bestScore = g > 0.3 ? -1 : 1e9; // mid-gallop (turning round): keep the beat
+    for (let k = 0; k < 100 && bestScore >= 0; k++) {
       const ph = k / 100;
       let score = 0;
       for (const n of LEG_NAMES) {
@@ -393,7 +404,7 @@ export class Animator {
     let ay = toe[1] - Math.sin(pawW) * L.l3;
     // In the gallop the knee never goes fully straight (a dead-straight leg
     // flips angle wildly for tiny moves, which reads as twitching).
-    const r = L.reach * (0.985 - 0.045 * this.g);
+    const r = this._r(L);
     const d = Math.hypot(ax - hip[0], ay - hip[1]);
     if (d > r) {
       // heel lifts: ankle on a circle around the toe, as close as it can reach
@@ -445,17 +456,23 @@ export class Animator {
       const late = lg.mode === 'swing' ? clamp((lg.s - 0.6) / 0.35, 0, 1) : 0;
       const max = (event ? 0.28 : 0.45) * (1 + 4 * late) * dt * 60;
       const step = (from, to) => wrapAngle(from + clamp(wrapAngle(to - from), -max, max));
-      out[n] = { a1: step(p.a1, l.a1), a2: step(p.a2, l.a2), a3: step(p.a3, l.a3) };
+      out[n] = { a1: step(p.a1, l.a1), a2: step(p.a2, l.a2), a3: step(p.a3, l.a3), ls: l.ls || 1 };
     }
     this._prevLegs = out;
     return out;
+  }
+
+  // How far this leg's ankle can reach from its hip (a little further at full
+  // gallop, where the leg may stretch).
+  _r(L) {
+    return L.reach * (0.985 - 0.045 * this.g) * this.rig.legStretch;
   }
 
   // Furthest forward (source px) this paw can touch the ground at height y.
   _reachX(n, y, spine) {
     const L = this.rig.legs[n];
     const hip = spine.map(L.srcTop[0], L.srcTop[1]);
-    const R = L.reach * (0.985 - 0.045 * this.g) + L.l3;
+    const R = this._r(L) + L.l3;
     const dy = y - hip[1];
     return hip[0] + Math.sqrt(Math.max(0, R * R - dy * dy));
   }
@@ -464,7 +481,7 @@ export class Animator {
   _beyondReach(n, tx, ty, spine) {
     const L = this.rig.legs[n];
     const hip = spine.map(L.srcTop[0], L.srcTop[1]);
-    return Math.hypot(tx - hip[0], ty - hip[1]) - (L.reach * (0.985 - 0.045 * this.g) + L.l3);
+    return Math.hypot(tx - hip[0], ty - hip[1]) - (this._r(L) + L.l3);
   }
 
   // ------------------------------------------------------------- update
@@ -620,7 +637,10 @@ export class Animator {
     const spine = rig.spine.set({
       x: val(B, 'x'), y: val(B, 'y'), pitch: val(B, 'pitch'), bend: val(B, 'bend'),
       stretch: val(B, 'stretch'), rear: val(B, 'rear'),
+      arch: val(B, 'arch'), chest: val(B, 'chest'), hip: val(B, 'hip'),
     });
+    // legs may stretch a touch only at full gallop on the ground
+    rig.legStretch = st.onFloor && mode !== 'roll' ? 1 + 0.15 * this.g : 1;
     let legs = {};
     if (st.onFloor && mode !== 'roll') {
       this._gait(dt, st, spine);
@@ -648,7 +668,7 @@ export class Animator {
 
     const R = {
       x: val(B, 'x'), y: val(B, 'y'), pitch: val(B, 'pitch'), bend: val(B, 'bend'), stretch: val(B, 'stretch'),
-      rear: val(B, 'rear'), head: val(B, 'head'), tail: val(B, 'tail'), tailCurl: val(B, 'tailCurl'),
+      rear: val(B, 'rear'), arch: val(B, 'arch'), chest: val(B, 'chest'), hip: val(B, 'hip'), head: val(B, 'head'), tail: val(B, 'tail'), tailCurl: val(B, 'tailCurl'),
       spin: val(B, 'spin') + this.djSpin, sx: val(B, 'sx'), sy: val(B, 'sy'), headLevel: val(B, 'headLevel'),
       tailWave: B.tailWave || this.flick, tailWavePhase: B.tailWavePhase || this.t * 9,
       // gallop: a calmer, heavier tail that follows through instead of ringing
@@ -700,9 +720,12 @@ export class Animator {
     const bd = boundAt(this.phase);
     B.pitch = ga * bd[1] + wa * 0.015 * Math.sin(ph * 2);
     B.stretch = 1 + ga * (bd[2] - 1);
-    B.bend = ga * bd[3] + wa * 0.02 * Math.sin(ph);
+    B.bend = wa * 0.02 * Math.sin(ph);
+    // the back is a chain: loins, hips and chest each move on their own
+    B.arch = ga * bd[3];
+    B.chest = ga * bd[5];
+    B.hip = ga * bd[6];
     B.y = ga * bd[0] + wa * 1.0 * Math.cos(2 * ph) + m * lerp(GAIT.walkDrop, GAIT.runDrop, g);
-    this.boundRise = Math.max(0, -bd[0]) * ga; // how high the leap has lifted him
     B.headLevel = 0.55 + 0.35 * m - 0.2 * ga; // gallop: head mostly steady, neck stays joined
     const headNod = ga * bd[4];
     // tail rides up and down a beat behind the body (follow-through)
@@ -771,12 +794,12 @@ function lerpAng(a, b, t) {
 
 function blendLeg(a, b, t) {
   if (!a) return b;
-  return { a1: lerpAng(a.a1, b.a1, t), a2: lerpAng(a.a2, b.a2, t), a3: lerpAng(a.a3, b.a3, t) };
+  return { a1: lerpAng(a.a1, b.a1, t), a2: lerpAng(a.a2, b.a2, t), a3: lerpAng(a.a3, b.a3, t), ls: lerp(a.ls || 1, b.ls || 1, t) };
 }
 
 function blendResolved(A, B, t) {
   const out = { ...B };
-  for (const f of ['x', 'y', 'pitch', 'bend', 'stretch', 'rear', 'head', 'tail', 'tailCurl', 'sx', 'sy', 'headLevel']) {
+  for (const f of ['x', 'y', 'pitch', 'bend', 'stretch', 'rear', 'arch', 'chest', 'hip', 'head', 'tail', 'tailCurl', 'sx', 'sy', 'headLevel']) {
     out[f] = lerp(A[f] ?? 0, B[f] ?? 0, t);
   }
   out.spin = lerpAng(A.spin || 0, B.spin || 0, t);

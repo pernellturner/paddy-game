@@ -17,7 +17,7 @@
  */
 
 export const LEG_NAMES = ['nh', 'fh', 'nf', 'ff'];
-const FIELDS = ['x', 'y', 'pitch', 'rear', 'bend', 'stretch', 'head', 'tail', 'tailCurl', 'spin', 'sx', 'sy', 'yaw', 'headLevel'];
+const FIELDS = ['x', 'y', 'pitch', 'rear', 'bend', 'arch', 'chest', 'hip', 'stretch', 'head', 'tail', 'tailCurl', 'spin', 'sx', 'sy', 'yaw', 'headLevel'];
 const ONE = { stretch: 1, sx: 1, sy: 1, headLevel: 0.55 };
 
 export function val(p, f) {

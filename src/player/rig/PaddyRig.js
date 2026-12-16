@@ -16,7 +16,7 @@ const TAU = Math.PI * 2;
 // The source pixel that sits on Paddy's foot point (his physics position).
 export const ANCHOR = { x: 128, y: 145 };
 // The body is drawn as a bendy strip along this centre line.
-export const SPINE = { x0: 36, x1: 212, cy: 74, pivotX: 120, half: 88, points: 13 };
+export const SPINE = { x0: 36, x1: 212, cy: 74, pivotX: 120, half: 88, points: 25 };
 // Rearing up turns him around his hips instead of his middle.
 const HIP = { x: 88, y: 74 };
 // Draw order, back to front.
@@ -32,16 +32,44 @@ export function wrapAngle(a) {
   return ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
 }
 
+function smoothstep(x, a, b) {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+// The back as a chain of bones from tail root to neck. Besides the even
+// curve of the whole back ("bend"), three parts can move on their own:
+//   arch  - the loins hump up (+) or sag (-), like a cat bunching up
+//   hip   - the hips and rump tuck under (+) or swing up and back (-)
+//   chest - the chest and shoulders dip (+) or lift (-)
+// With all three at zero this is exactly the old smooth arc, so the walk and
+// idle look the same as before.
+const CHAIN = { lo: -60, hi: 280, step: 2 };
+
 /** The bendy back: where any point of the body ends up for a given pose. */
 export class Spine {
   constructor() {
+    const n = Math.round((CHAIN.hi - CHAIN.lo) / CHAIN.step) + 1;
+    this.tx = new Float64Array(n);
+    this.ty = new Float64Array(n);
     this.set({ x: 0, y: 0, pitch: 0, bend: 0, stretch: 1, rear: 0 });
+  }
+
+  _extra(sx) {
+    return this.arch * (smoothstep(sx, 45, 150) - 0.5)
+      + this.chest * smoothstep(sx, 125, 170)
+      - this.hip * (1 - smoothstep(sx, 70, 118));
   }
 
   set(R) {
     this.p = R.pitch + (R.rear || 0);
     this.k = R.bend / SPINE.half;
     this.st = R.stretch;
+    this.arch = R.arch || 0;
+    this.chest = R.chest || 0;
+    this.hip = R.hip || 0;
+    this.chain = Math.abs(this.arch) + Math.abs(this.chest) + Math.abs(this.hip) > 1e-6;
+    if (this.chain) this.e0 = this._extra(SPINE.pivotX);
     // Centre of the back (local units, origin = foot point)
     let cx = SPINE.pivotX - ANCHOR.x;
     let cy = SPINE.cy - ANCHOR.y;
@@ -58,15 +86,43 @@ export class Spine {
     }
     this.px = cx + R.x;
     this.py = cy + R.y;
+    if (this.chain) this._build();
     return this;
   }
 
+  // walk the chain out from the middle of the back in small steps
+  _build() {
+    const { lo, step } = CHAIN;
+    const n = this.tx.length;
+    const i0 = Math.round((SPINE.pivotX - lo) / step);
+    const h = step * this.st;
+    this.tx[i0] = this.px;
+    this.ty[i0] = this.py;
+    for (let i = i0 + 1; i < n; i++) {
+      const a = this.angle(lo + (i - 0.5) * step);
+      this.tx[i] = this.tx[i - 1] + Math.cos(a) * h;
+      this.ty[i] = this.ty[i - 1] + Math.sin(a) * h;
+    }
+    for (let i = i0 - 1; i >= 0; i--) {
+      const a = this.angle(lo + (i + 0.5) * step);
+      this.tx[i] = this.tx[i + 1] - Math.cos(a) * h;
+      this.ty[i] = this.ty[i + 1] - Math.sin(a) * h;
+    }
+  }
+
   angle(sx) {
-    return this.p + this.k * (sx - SPINE.pivotX) * this.st;
+    const a = this.p + this.k * (sx - SPINE.pivotX) * this.st;
+    return this.chain ? a + this._extra(sx) - this.e0 : a;
   }
 
   /** Point on the centre line above source x. */
   point(sx) {
+    if (this.chain) {
+      const f = Math.max(0, Math.min(this.tx.length - 1.0001, (sx - CHAIN.lo) / CHAIN.step));
+      const i = Math.floor(f);
+      const t = f - i;
+      return [lerp(this.tx[i], this.tx[i + 1], t), lerp(this.ty[i], this.ty[i + 1], t)];
+    }
     const d = (sx - SPINE.pivotX) * this.st;
     const k = this.k;
     let ix;
@@ -172,9 +228,20 @@ export class PaddyRig {
       this.root.add(img);
       return img;
     };
+    // a leg piece inside a holder whose x axis runs along the bone
+    const bonePiece = (name, rest) => {
+      const img = piece(name);
+      this.root.remove(img);
+      img.rotation = -rest;
+      const h = scene.add.container(0, 0, [img]);
+      this.root.add(h);
+      return h;
+    };
+    this.legStretch = 1;
     this.legImgs = {};
     const addLeg = (n) => {
-      this.legImgs[n] = { up: piece(n + '_up'), lo: piece(n + '_lo'), paw: piece(n + '_paw') };
+      const L = this.legs[n];
+      this.legImgs[n] = { up: bonePiece(n + '_up', L.w1), lo: bonePiece(n + '_lo', L.w2), paw: bonePiece(n + '_paw', L.w3) };
     };
     LEG_ORDER_BACK.forEach(addLeg);
 
@@ -192,7 +259,7 @@ export class PaddyRig {
     this.frontUp = {};
     for (const n of ['nf', 'ff']) {
       if (meta.frames[n + '_upF']) {
-        this.frontUp[n] = piece(n + '_upF');
+        this.frontUp[n] = bonePiece(n + '_upF', this.legs[n].w1);
         this.frontUp[n].setVisible(false);
       }
     }
@@ -262,8 +329,15 @@ export class PaddyRig {
     const L = this.legs[name];
     const hip = spine.map(L.srcTop[0], L.srcTop[1]);
     const th = spine.angle(L.srcTop[0]);
-    const r = solveTwoBone(hip, target, L.l1, L.l2, -Math.cos(th), -Math.sin(th));
-    return { a1: r.a1 - th, a2: r.a2 - th, a3: pawWorld - th, over: r.over };
+    // At full gallop the leg may stretch a little (up to legStretch) so the
+    // paws can reach right out in front and kick right out behind.
+    let ls = 1;
+    if (this.legStretch > 1) {
+      const d = Math.hypot(target[0] - hip[0], target[1] - hip[1]);
+      ls = Math.max(1, Math.min(this.legStretch, d / ((L.l1 + L.l2) * 0.94)));
+    }
+    const r = solveTwoBone(hip, target, L.l1 * ls, L.l2 * ls, -Math.cos(th), -Math.sin(th));
+    return { a1: r.a1 - th, a2: r.a2 - th, a3: pawWorld - th, over: r.over, ls };
   }
 
   /** Leg angles for an ankle offset from its resting spot, in body space. */
@@ -287,10 +361,11 @@ export class PaddyRig {
     const w1 = th + ang.a1;
     const w2 = th + ang.a2;
     const w3 = th + ang.a3;
-    const kx = hip[0] + Math.cos(w1) * L.l1;
-    const ky = hip[1] + Math.sin(w1) * L.l1;
-    const ax = kx + Math.cos(w2) * L.l2;
-    const ay = ky + Math.sin(w2) * L.l2;
+    const ls = ang.ls || 1;
+    const kx = hip[0] + Math.cos(w1) * L.l1 * ls;
+    const ky = hip[1] + Math.sin(w1) * L.l1 * ls;
+    const ax = kx + Math.cos(w2) * L.l2 * ls;
+    const ay = ky + Math.sin(w2) * L.l2 * ls;
     return [ax + Math.cos(w3) * L.l3, ay + Math.sin(w3) * L.l3];
   }
 
@@ -365,23 +440,28 @@ export class PaddyRig {
       const w1 = th + a.a1;
       const w2 = th + a.a2;
       const w3 = th + a.a3;
-      const kx = hip[0] + Math.cos(w1) * L.l1;
-      const ky = hip[1] + Math.sin(w1) * L.l1;
-      const ax = kx + Math.cos(w2) * L.l2;
-      const ay = ky + Math.sin(w2) * L.l2;
+      const ls = a.ls || 1;
+      const kx = hip[0] + Math.cos(w1) * L.l1 * ls;
+      const ky = hip[1] + Math.sin(w1) * L.l1 * ls;
+      const ax = kx + Math.cos(w2) * L.l2 * ls;
+      const ay = ky + Math.sin(w2) * L.l2 * ls;
       const im = this.legImgs[name];
       const front = !!(R.front && R.front[name]) && this.frontUp[name];
       if (front !== this.inFront[name] && this.frontUp[name]) this._setFront(name, front);
       const upImg = front ? this.frontUp[name] : im.up;
       let p = xf(hip);
+      // each leg piece sits in a holder turned along the bone, so it can be
+      // stretched lengthwise without skewing the fur
       upImg.setPosition(p[0], p[1]);
-      upImg.rotation = w1 - L.w1 + spin;
+      upImg.rotation = w1 + spin;
+      upImg.scaleX = ls;
       p = xf([kx, ky]);
       im.lo.setPosition(p[0], p[1]);
-      im.lo.rotation = w2 - L.w2 + spin;
+      im.lo.rotation = w2 + spin;
+      im.lo.scaleX = ls;
       p = xf([ax, ay]);
       im.paw.setPosition(p[0], p[1]);
-      im.paw.rotation = w3 - L.w3 + spin;
+      im.paw.rotation = w3 + spin;
     }
 
     // Tail: springy chain hanging off the rump
@@ -495,9 +575,16 @@ export class PaddyRig {
     const g = scene.add.container(src.x, src.y);
     g.setScale(src.scaleX, src.scaleY);
     g.setDepth(src.depth - 1);
-    for (const ch of src.list) {
-      if (!ch.visible) continue;
+    const clone = (ch) => {
       let c;
+      if (ch.type === 'Container') {
+        c = scene.add.container(ch.x, ch.y);
+        c.rotation = ch.rotation;
+        c.scaleX = ch.scaleX;
+        c.scaleY = ch.scaleY;
+        for (const k of ch.list) c.add(clone(k));
+        return c;
+      }
       if (ch.type === 'Rope') {
         c = scene.add.rope(0, 0, ch.texture.key, ch.frame.name, ch.points.map((q) => ({ x: q.x, y: q.y })), true);
       } else {
@@ -508,7 +595,11 @@ export class PaddyRig {
         c.scaleY = ch.scaleY;
       }
       if (c.setTint) c.setTint(tint);
-      g.add(c);
+      return c;
+    };
+    for (const ch of src.list) {
+      if (!ch.visible) continue;
+      g.add(clone(ch));
     }
     g.setAlpha(alpha);
     scene.tweens.add({ targets: g, alpha: 0, duration: life, onComplete: () => g.destroy() });
