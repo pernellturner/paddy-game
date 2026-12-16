@@ -77,7 +77,7 @@ export class Dodge {
     this.ghostT -= dt * 1000;
     if (this.ghostT <= 0 && u < 0.9) {
       this.ghostT = DODGE.ghostEvery;
-      afterimage(this.scene, this.p.view);
+      afterimage(this.scene, this.p.rig || this.p.view);
     }
     if (u >= 1) {
       this.end(now);

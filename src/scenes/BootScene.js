@@ -16,6 +16,9 @@ export class BootScene extends Phaser.Scene {
     });
 
     this.load.atlas('paddy', 'assets/paddy/paddy.png', 'assets/paddy/paddy.json');
+    // Paddy's puppet pieces (cut from his own art by scripts/make-rig.py)
+    this.load.image('paddyRig', 'assets/paddy/rig.png');
+    this.load.json('paddyRigMeta', 'assets/paddy/rig.json');
   }
 
   create() {

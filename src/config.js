@@ -101,6 +101,7 @@ export const CAMERA = {
   smoothTime: 0.15,    // seconds for the camera to settle onto its target
   lookAhead: 85,       // px the view leads in the running direction
   lookAheadTime: 0.30, // seconds for the lead to ease in and out
+  deadZone: 22,        // px Paddy can move before the camera starts to follow
 };
 
 export const TOUCH = {
@@ -134,10 +135,10 @@ export const TOUCH = {
 // ---------------------------------------------------------------------------
 export const FEEL = {
   maxSpeedX: 900,        // hard cap so rolls and dashes can go faster than a run
-  fallGravityMul: 1.35,  // falling is a bit heavier than rising = snappy arcs
+  fallGravityMul: 1.7,   // falling is heavier than rising = snappy arcs, no floaty drop
   fastFallGravityMul: 2.2, // hold down in the air to drop fast
   fastFallMaxSpeed: 1150,
-  apexGravityMul: 0.7,   // a tiny float at the top of a held jump
+  apexGravityMul: 0.8,   // a tiny float at the top of a held jump
   apexBand: 70,          // |vertical speed| below this counts as "the top"
 };
 

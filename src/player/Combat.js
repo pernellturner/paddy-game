@@ -266,7 +266,7 @@ export class Combat {
       this.ghostT -= ms;
       if (this.phase !== 'recover' && this.ghostT <= 0) {
         this.ghostT = 40;
-        afterimage(this.scene, this.p.view, 0xffe0f0, 0.35, 150);
+        afterimage(this.scene, this.p.rig || this.p.view, 0xffe0f0, 0.35, 150);
       }
     }
   }

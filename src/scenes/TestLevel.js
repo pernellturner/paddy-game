@@ -72,6 +72,7 @@ export class TestLevel extends Phaser.Scene {
     this.lookAhead = 0;
     this.camVel = 0;
     this.camX = Phaser.Math.Clamp(s.x - GAME.width / 2, 0, WORLD.width - GAME.width);
+    this.camAim = s.x - GAME.width / 2;
     cam.setScroll(this.camX, 0);
   }
 
@@ -86,7 +87,12 @@ export class TestLevel extends Phaser.Scene {
     const vx = s.body.velocity.x;
     const wantLead = Phaser.Math.Clamp(vx / MOVE.speed, -1, 1) * CAMERA.lookAhead;
     this.lookAhead += (wantLead - this.lookAhead) * (1 - Math.exp(-dt / CAMERA.lookAheadTime));
-    const target = Phaser.Math.Clamp(s.x + this.lookAhead - GAME.width / 2, 0, WORLD.width - GAME.width);
+    // Dead zone: small moves (a swipe lunge, a shuffle) don't drag the view;
+    // only the part of a move beyond it does, so the camera stays calm.
+    const want = s.x + this.lookAhead - GAME.width / 2;
+    const off = want - this.camAim;
+    if (Math.abs(off) > CAMERA.deadZone) this.camAim += off - Math.sign(off) * CAMERA.deadZone;
+    const target = Phaser.Math.Clamp(this.camAim, 0, WORLD.width - GAME.width);
     const omega = 2 / CAMERA.smoothTime;
     const x = omega * dt;
     const decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
@@ -94,7 +100,9 @@ export class TestLevel extends Phaser.Scene {
     const temp = (this.camVel + omega * change) * dt;
     this.camVel = (this.camVel - omega * temp) * decay;
     this.camX = target + (change + temp) * decay;
-    this.cameras.main.setScroll(this.camX, 0);
+    const cam = this.cameras.main;
+    if (cam.zoom !== 1) cam.setScroll(this.camX, s.y - 50 - GAME.height / 2); // close-up debug view
+    else cam.setScroll(this.camX, 0);
   }
 
   _drawBackdrop() {
@@ -226,6 +234,7 @@ export class TestLevel extends Phaser.Scene {
       startLog: () => { this._paddyLog = []; this._paddyLogging = true; },
       stopLog: () => { this._paddyLogging = false; return this._paddyLog || []; },
       isFlipX: () => this.paddy.sprite.flipX,
+      zoom: (z) => this.cameras.main.setZoom(z), // close-up for animation checks
       world: { width: WORLD.width, height: WORLD.height, groundTop: WORLD.groundTop },
       platforms: PLATFORMS.slice(),
       camera: () => ({

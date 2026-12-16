@@ -3,6 +3,7 @@ import { Combat } from './Combat.js';
 import { Dodge } from './Dodge.js';
 import { dust, niceFlash } from '../fx/HitFx.js';
 import { tick } from '../audio/Sfx.js';
+import { Animator } from './rig/Animator.js';
 
 function approach(current, target, maxDelta) {
   if (current < target) return Math.min(current + maxDelta, target);
@@ -73,6 +74,14 @@ export class Paddy {
     this.view.setOrigin(sprite.originX, sprite.originY);
     this.view.setScale(MOVE.spriteScale);
     this.view.setDepth(10);
+    // The old single picture is kept (hidden) for debug info only. What you
+    // see is the puppet rig, posed every frame by the Animator.
+    this.view.setVisible(false);
+    this.anim = new Animator(this);
+    this.rig = this.anim.rig;
+    this.lastAnimAt = null;
+    this.landImpact = 0;
+    this.djStart = -10000;
 
     this.groundFrameName = 'k_spin_00';
     this.stridePhase = 0;
@@ -257,6 +266,7 @@ export class Paddy {
         combat.onLand(time);
         dodge.onLand();
         const impact = Math.max(0, this.lastVy);
+        this.landImpact = impact;
         const t = Math.min(1, impact / MOVE.maxFallSpeed);
         this.squashAmount = MOVE.squashMin + (MOVE.squashMax - MOVE.squashMin) * t;
         this.squashDuration = MOVE.landDuration;
@@ -471,6 +481,31 @@ export class Paddy {
    */
   syncView() {
     this._drawView(this._viewFrame || this.groundFrameName, !!this._viewPivot);
+    // Puppet rig: runs on the game clock, so it freezes during hit-freeze.
+    const now = this.now;
+    const dt = this.lastAnimAt === null ? 1 / 60 : Math.max(0, Math.min(0.05, (now - this.lastAnimAt) / 1000));
+    this.lastAnimAt = now;
+    const b = this.sprite.body;
+    const c = this.combat;
+    const djAge = (now - this.djStart) / 1000;
+    this.anim.update(dt, {
+      x: this.sprite.x,
+      y: this.sprite.y,
+      vx: b.velocity.x,
+      vy: b.velocity.y,
+      onFloor: b.onFloor() || b.blocked.down,
+      facing: this.facing,
+      crouching: this.crouching,
+      lean: this.leanAmt,
+      skidding: now < this.skidUntil,
+      lastVy: this.landImpact,
+      jumping: this.jumpStartedAt > 0 && now - this.jumpStartedAt < 400 && now >= this.djUntil && djAge > 0.4,
+      jumpAge: (now - this.jumpStartedAt) / 1000,
+      djAge: djAge >= 0 && djAge < 0.4 ? djAge : null,
+      dodge: { active: this.dodge.active, air: this.dodge.air, progress: this.dodge.active ? this.dodge.progress : 0 },
+      combat: { state: c.state, key: c.key, elapsed: c.elapsed, serial: c.serial, charge: c.charge },
+      snapTurn: this.dodge.active || c.state === 'hit',
+    });
   }
 
   _drawView(frameName, pivot) {
@@ -519,6 +554,7 @@ export class Paddy {
       facing: this.facing,
       anim: this.gait,
       frameName: this.view.frame.name,
+      rig: { mode: this.anim.mode, phase: this.anim.phase, g: this.anim.g, legs: Object.fromEntries(Object.entries(this.anim.legs).map(([k, v]) => [k, v.mode])), stats: this.anim.stats },
       gait: this.gait,
       crouching: this.crouching,
       scaleX: this.visSX,

@@ -110,6 +110,7 @@ export function hitSpark(scene, x, y, dir, heavy = false) {
 
 /** A see-through copy of a sprite that fades away (speed lines for rolls and dashes). */
 export function afterimage(scene, view, tint = 0xbfe8ff, alpha = 0.45, life = 170) {
+  if (view && view.ghost) return view.ghost(tint, alpha, life); // the puppet rig
   const img = scene.add.image(view.x, view.y, view.texture.key, view.frame.name);
   img.setOrigin(view.originX, view.originY);
   img.setScale(view.scaleX, view.scaleY);
