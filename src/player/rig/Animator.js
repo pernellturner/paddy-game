@@ -204,6 +204,31 @@ const VJUMP = {
   heavyVy: 640,
 };
 
+/**
+ * Paddy's claw-swipe drawings (made to match his Venice gallop and jump).
+ * Same foot line and size as the gallop / jump drawings; kept at the
+ * drawing's own sharpness (the cell is 1.471x the gallop cell and drawn
+ * at 1/1.471 scale). Sheet is 4 x 2 cells.
+ * Plans are [ends at ms, drawing index] per move, following its own timing.
+ */
+const VSWIPE = {
+  frames: 8,
+  cols: 4,
+  cellW: 565,
+  cellH: 374,
+  footX: 210.29,
+  footY: 360.29,
+  res: 1.4706,
+  moves: {
+    // wind-up 0-85, strike 85-160, recover 160-270
+    swipe1: [[85, 0], [118, 1], [175, 2], [99999, 3]],
+    // wind-up 0-75, strike 75-155, recover 155-265 (rake held through the chain window)
+    swipe2: [[75, 4], [235, 5], [99999, 3]],
+    // wind-up 0-110, strike 110-250, recover 250-420
+    swipe3: [[110, 4], [260, 6], [99999, 7]],
+  },
+};
+
 export class Animator {
   constructor(paddy) {
     this.p = paddy;
@@ -212,6 +237,7 @@ export class Animator {
     this.rig = new PaddyRig(paddy.scene, this.scale);
     this._initVenice();
     this._initVJump();
+    this._initVSwipe();
     this.phase = 0;
     this.g = 0;
     this.moving = 0;
@@ -422,6 +448,64 @@ export class Animator {
     img.setAlpha(w * (galOn ? 1 : base));
     rig.root.setAlpha(base * (1 - w));
     if (galOn) this.vg.setAlpha(this.vg.alpha * (1 - w));
+  }
+
+  _initVSwipe() {
+    const scene = this.scene;
+    this.vs = null;
+    if (!scene.textures.exists('paddyVeniceSwipe')) return;
+    const tex = scene.textures.get('paddyVeniceSwipe');
+    for (let i = 0; i < VSWIPE.frames; i++) {
+      const k = 'vs' + i;
+      const cx = (i % VSWIPE.cols) * VSWIPE.cellW;
+      const cy = Math.floor(i / VSWIPE.cols) * VSWIPE.cellH;
+      if (!tex.has(k)) tex.add(k, 0, cx, cy, VSWIPE.cellW, VSWIPE.cellH);
+    }
+    this.vs = scene.add.image(0, 0, 'paddyVeniceSwipe', 'vs0');
+    this.vs.setOrigin(VSWIPE.footX / VSWIPE.cellW, VSWIPE.footY / VSWIPE.cellH);
+    this.vs.setDepth(10.3);
+    this.vs.setVisible(false);
+    this.vsOn = false;
+    this.vsIdx = -1;
+  }
+
+  /**
+   * Swipe drawings for the grounded 3-hit combo, picked by how far into the
+   * move he is (the move's own wind-up / strike / follow-through times):
+   *   Paw Swipe:       1 wind-up -> 2 slash -> 3 full reach -> 4 recover
+   *   Rising Rake:     5 crouch  -> 6 rearing upward rake  -> 4 recover
+   *   Pounce Finisher: 5 crouch  -> 7 double-paw pounce    -> 8 settle
+   * Clean one-frame swaps with the puppet / gallop / jump drawings (no fade).
+   */
+  _vswipe(dt, st, mode) {
+    if (!this.vs) return;
+    const rig = this.rig;
+    let idx = -1;
+    if (mode.startsWith('act:')) {
+      const plan = VSWIPE.moves[st.combat.key];
+      if (plan) {
+        const t = st.combat.elapsed;
+        idx = plan[plan.length - 1][1];
+        for (const [end, f] of plan) { if (t < end) { idx = f; break; } }
+      }
+    }
+    const img = this.vs;
+    if (idx < 0) {
+      if (this.vsOn) { img.setVisible(false); this.vsOn = false; rig.ghostSource = null; }
+      return;
+    }
+    this.vsOn = true;
+    rig.ghostSource = img; // lunge afterimages copy the drawing, not the hidden puppet
+    if (idx !== this.vsIdx) { img.setFrame('vs' + idx); this.vsIdx = idx; }
+    img.setVisible(true);
+    img.setAlpha(1);
+    img.setRotation(0);
+    img.setPosition(st.x, st.y);
+    img.setScale(rig.root.scaleX / VSWIPE.res, rig.root.scaleY / VSWIPE.res);
+    // the drawing replaces everything else for the whole move
+    rig.root.setAlpha(0);
+    if (this.vg) this.vg.setAlpha(0);
+    if (this.vj) this.vj.setVisible(false);
   }
 
   get root() {
@@ -951,6 +1035,7 @@ export class Animator {
     rig.render(F, { x: st.x, y: st.y, facing: this.visFacing }, dt);
     this._venice(dt, st, mode);
     this._vjump(dt, st, mode);
+    this._vswipe(dt, st, mode);
     return F;
   }
 

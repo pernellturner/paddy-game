@@ -571,6 +571,19 @@ export class PaddyRig {
   /** A see-through copy of him right now (for dodge and lunge afterimages). */
   ghost(tint, alpha, life) {
     const scene = this.scene;
+    // while a hand-drawn frame is standing in for the puppet (the swipe
+    // drawings), the afterimage copies that drawing instead
+    const d = this.ghostSource;
+    if (d && d.visible) {
+      const im = scene.add.image(d.x, d.y, d.texture.key, d.frame.name);
+      im.setOrigin(d.originX, d.originY);
+      im.setScale(d.scaleX, d.scaleY);
+      im.setDepth(d.depth - 1);
+      im.setTint(tint);
+      im.setAlpha(alpha);
+      scene.tweens.add({ targets: im, alpha: 0, duration: life, onComplete: () => im.destroy() });
+      return im;
+    }
     const src = this.root;
     const g = scene.add.container(src.x, src.y);
     g.setScale(src.scaleX, src.scaleY);
