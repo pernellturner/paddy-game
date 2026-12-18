@@ -207,8 +207,8 @@ export class Combat {
     const body = this.p.sprite.body;
     const windup = this.move.frames.filter((f) => f.phase === 'windup').reduce((a, f) => a + f.duration, 0);
     const strike = this.move.frames.filter((f) => f.phase === 'strike').reduce((a, f) => a + f.duration, 0);
-    this.lungeFrom = this.move.lungeOnStrike ? windup : 0;
-    this.lungeDur = this.move.lungeOnStrike ? strike : windup + 40;
+    this.lungeFrom = this.move.lungeOnStrike ? windup * 0.45 : 0;
+    this.lungeDur = this.move.lungeOnStrike ? windup * 0.55 + strike + 35 : windup + 75;
     if (this.move.air) {
       // The DMC "hang": a little pop up, then gravity is nearly switched off
       // until the swipe ends. Limited per jump so he can't fly forever.
@@ -219,7 +219,7 @@ export class Combat {
       }
       body.setVelocityX(body.velocity.x * 0.35);
     } else {
-      body.setVelocityX(body.velocity.x * 0.3);
+      body.setVelocityX(body.velocity.x * 0.45);
       if (this.move.lunge) dust(this.scene, this.p.sprite.x, this.p.sprite.y, this.p.facing, 3);
     }
     this.p.onAttackStart();

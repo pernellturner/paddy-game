@@ -205,14 +205,14 @@ const VJUMP = {
 };
 
 /**
- * Paddy's claw-swipe drawings (made to match his Venice gallop and jump).
- * Same foot line and size as the gallop / jump drawings; kept at the
- * drawing's own sharpness (the cell is 1.471x the gallop cell and drawn
- * at 1/1.471 scale). Sheet is 4 x 2 cells.
- * Plans are [ends at ms, drawing index] per move, following its own timing.
+ * Paddy's 16-frame flowing claw-swipe drawings (two 2x4 sheets combined into a
+ * 4x4 sheet at native sharpness). Same foot line and size as his Venice gallop
+ * and jump drawings. Plans are [ends at ms, drawing index] per move so each hit
+ * flows directly into the next with zero reset pause, and settles cleanly to
+ * ready stance (15 -> 16) when not chained.
  */
 const VSWIPE = {
-  frames: 8,
+  frames: 16,
   cols: 4,
   cellW: 565,
   cellH: 374,
@@ -220,12 +220,12 @@ const VSWIPE = {
   footY: 360.29,
   res: 1.4706,
   moves: {
-    // wind-up 0-85, strike 85-160, recover 160-270
-    swipe1: [[85, 0], [118, 1], [175, 2], [99999, 3]],
-    // wind-up 0-75, strike 75-155, recover 155-265 (rake held through the chain window)
-    swipe2: [[75, 4], [235, 5], [99999, 3]],
-    // wind-up 0-110, strike 110-250, recover 250-420
-    swipe3: [[110, 4], [260, 6], [99999, 7]],
+    // Hit 1 (Paw Swipe, 270ms): 1 lean windup -> 2 mid-swing -> 3 full reach -> 4 coiled follow-through (-> 15 -> 16 if unchained)
+    swipe1: [[55, 0], [95, 1], [155, 2], [210, 3], [242, 14], [99999, 15]],
+    // Hit 2 (Rising Rake, 265ms): picks up straight from frame 4 into 5 spring -> 6 mid rake -> 7 peak rake -> 8 forward pivot (-> 15 -> 16 if unchained)
+    swipe2: [[55, 4], [105, 5], [165, 6], [220, 7], [244, 14], [99999, 15]],
+    // Hit 3 (Pounce Finisher, 420ms): dives straight from frame 8 into 9 dive -> 10 launch -> 11 mid-air pounce -> 12 peak lunge -> 13 skid -> 14 tuck -> 15 rise -> 16 ready
+    swipe3: [[55, 8], [110, 9], [175, 10], [245, 11], [290, 12], [335, 13], [380, 14], [99999, 15]],
   },
 };
 
