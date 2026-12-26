@@ -204,3 +204,93 @@ export function niceFlash(scene, x, y, branch = false) {
   scene.tweens.add({ targets: state, t: 1, duration: 170, ease: 'Quad.easeOut', onUpdate: draw, onComplete: () => g.destroy() });
   draw();
 }
+
+
+/** Ground-impact dust shockwave (expanding ring + outward dust puffs) for Spin Slam. */
+export function shockwave(scene, x, y) {
+  // Expanding ground impact ring + bold dust shockwave for Spin Slam
+  const ring = scene.add.ellipse(x, y - 4, 32, 12, 0xffffff, 0).setDepth(32);
+  ring.setStrokeStyle(5, 0xfff8e2, 0.98);
+  scene.tweens.add({
+    targets: ring,
+    scaleX: 7.2,
+    scaleY: 3.4,
+    alpha: 0,
+    duration: 340,
+    ease: 'Cubic.easeOut',
+    onComplete: () => ring.destroy(),
+  });
+  for (let i = 0; i < 14; i++) {
+    const side = i % 2 === 0 ? 1 : -1;
+    const dist = 34 + (i / 14) * 95 + (Math.random() * 18);
+    const r = 9 + Math.random() * 8;
+    const puff = scene.add.circle(x + side * (8 + Math.random() * 14), y - 6, r, 0xf6eed8, 0.95).setDepth(31);
+    puff.setStrokeStyle(1.5, 0xcabaa0, 0.55);
+    scene.tweens.add({
+      targets: puff,
+      x: puff.x + side * dist,
+      y: puff.y - (14 + Math.random() * 26),
+      scale: 0.25,
+      alpha: 0,
+      duration: 320 + Math.random() * 140,
+      ease: 'Cubic.easeOut',
+      onComplete: () => puff.destroy(),
+    });
+  }
+}
+
+export function starPoof(scene, x, y) {
+  // Family-friendly defeat: cheerful cartoon puff + big bright spinning stars!
+  const puff = scene.add.circle(x, y, 22, 0xffffff, 0.95).setDepth(34);
+  puff.setStrokeStyle(2, 0xffe49c, 0.8);
+  scene.tweens.add({
+    targets: puff,
+    scale: 2.8,
+    alpha: 0,
+    duration: 340,
+    ease: 'Quad.easeOut',
+    onComplete: () => puff.destroy(),
+  });
+  const colors = [0xffd84d, 0xff8ec4, 0x7ad4ff, 0x8ef0a8, 0xfff3a8];
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+    const d = 56 + Math.random() * 52;
+    const star = scene.add.star(x, y, 5, 7, 16, colors[i % colors.length], 1).setDepth(36);
+    star.setStrokeStyle(2, 0x4b3621, 0.85);
+    scene.tweens.add({
+      targets: star,
+      x: x + Math.cos(a) * d,
+      y: y + Math.sin(a) * d - 28,
+      angle: (i % 2 === 0 ? 1 : -1) * 320,
+      scale: { from: 0.85, to: 1.15 },
+      alpha: { from: 1, to: 0 },
+      duration: 640 + Math.random() * 140,
+      ease: 'Cubic.easeOut',
+      onComplete: () => star.destroy(),
+    });
+  }
+}
+
+export function dodgeFlash(scene, x, y, dir) {
+  const ring = scene.add.circle(x, y, 20, 0xdcf4ff, 0.45).setDepth(34);
+  ring.setStrokeStyle(3, 0x7ed6ff, 0.98);
+  scene.tweens.add({
+    targets: ring,
+    scale: 2.5,
+    alpha: 0,
+    duration: 240,
+    ease: 'Cubic.easeOut',
+    onComplete: () => ring.destroy(),
+  });
+  for (let i = 0; i < 5; i++) {
+    const streak = scene.add.rectangle(x - dir * 10, y + (i - 2) * 10, 28, 3.5, 0xbef0ff, 0.92).setDepth(33);
+    scene.tweens.add({
+      targets: streak,
+      x: streak.x + dir * 56,
+      alpha: 0,
+      duration: 200,
+      ease: 'Quad.easeOut',
+      onComplete: () => streak.destroy(),
+    });
+  }
+}

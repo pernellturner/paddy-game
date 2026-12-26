@@ -217,7 +217,7 @@ export class Combat {
         this.hangs += 1;
         body.setVelocityY(Math.min(body.velocity.y * 0.1, 0) + COMBO.hangLift);
       }
-      body.setVelocityX(body.velocity.x * 0.35);
+      body.setVelocityX(body.velocity.x * 0.35 + this.p.facing * 75);
     } else {
       body.setVelocityX(body.velocity.x * 0.45);
       if (this.move.lunge) dust(this.scene, this.p.sprite.x, this.p.sprite.y, this.p.facing, 3);

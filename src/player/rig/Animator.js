@@ -1,3 +1,4 @@
+import { shockwave } from '../../fx/HitFx.js';
 /**
  * Decides Paddy's pose every frame and hands it to the puppet rig.
  *
@@ -226,6 +227,8 @@ const VSWIPE = {
     swipe2: [[55, 4], [105, 5], [165, 6], [220, 7], [244, 14], [99999, 15]],
     // Hit 3 (Pounce Finisher, 420ms): dives straight from frame 8 into 9 dive -> 10 launch -> 11 mid-air pounce -> 12 peak lunge -> 13 skid -> 14 tuck -> 15 rise -> 16 ready
     swipe3: [[55, 8], [110, 9], [175, 10], [245, 11], [290, 12], [335, 13], [380, 14], [99999, 15]],
+    // Branch move Paw Flurry (530ms, 4 rapid strikes): alternating snappy paw jabs & rising rake
+    flurry: [[60, 0], [105, 2], [140, 1], [185, 5], [220, 1], [265, 2], [300, 3], [380, 10], [450, 13], [495, 14], [99999, 15]],
   },
 };
 
@@ -625,8 +628,9 @@ export class Animator {
         this.slamSeq.t = inSlam ? c.elapsed : this.slamSeq.t + dt * 1000;
         if (st.onFloor && !this.slamLanded && this.slamSeq.t >= VACT.slamDiveAt) {
           this.slamLanded = true; this.slamLandT = 0;
-          // small thud as the paws smash down (the move's own shake plays at the dive)
-          this.scene.cameras.main.shake(90, 0.004);
+          // Ground impact: dust shockwave + screen shake!
+          shockwave(this.scene, st.x, st.y);
+          this.scene.cameras.main.shake(140, 0.008);
         }
         if (this.slamLanded) {
           this.slamLandHold = true;
@@ -666,6 +670,17 @@ export class Animator {
       }
     } else if (slam !== null) {
       which = 'slam'; idx = slam;
+      // Visible full 360-degree spin during the airborne spin phase (frames 1-3)
+      if (!this.slamLanded && this.slamSeq && this.slamSeq.t < VACT.slamDiveAt) {
+        const u = Math.min(1, this.slamSeq.t / VACT.slamDiveAt);
+        rot = u * Math.PI * 2 * (rig.root.scaleX < 0 ? -1 : 1);
+      }
+    } else if (this.va.slam && c.state === 'hit' && c.key === 'twirl') {
+      // Branch move Spinning Tail / Twirl: crisp Venice spin frames
+      which = 'slam';
+      const t = c.elapsed;
+      idx = t < 55 ? 0 : (t < 115 ? 1 : (t < 185 ? 2 : (t < 245 ? 1 : 7)));
+      if (t < 245) rot = (t / 245) * Math.PI * 2 * (rig.root.scaleX < 0 ? -1 : 1);
     } else if (this.va.air && c.state === 'hit' && (c.key === 'air1' || c.key === 'air2')) {
       const plan = VACT.air[c.key];
       idx = plan[plan.length - 1][1];

@@ -26,6 +26,16 @@ export class BootScene extends Phaser.Scene {
     this.load.image('paddyVeniceRoll', 'assets/paddy/venice-roll.png');
     this.load.image('paddyVeniceAir', 'assets/paddy/venice-airswipe.png');
     this.load.image('paddyVeniceSlam', 'assets/paddy/venice-spinslam.png');
+    // Family-friendly enemies (Grumpy Bulldog & Cheeky Possum)
+    const enemyActs = ['idle', 'wind', 'atk', 'hurt', 'air', 'ko'];
+    for (const [kind, dir] of [['bulldog', 'bulldog'], ['possum', 'possum']]) {
+      for (const act of enemyActs) {
+        for (let i = 0; i < 4; i += 1) {
+          const k = 'en_' + kind + '_m_' + act + '_0' + i;
+          this.load.image(k, 'assets/enemies/' + dir + '/' + k + '.png');
+        }
+      }
+    }
   }
 
   create() {

@@ -1,9 +1,10 @@
 import { GAME, WORLD, PLATFORMS, MOVE, CAMERA, COMBO } from '../config.js';
 import { PracticeTarget, overlaps } from '../targets/PracticeTarget.js';
+import { Enemy } from '../enemies/Enemy.js';
 import { Paddy } from '../player/Paddy.js';
 import { InputState, hookKeyboard, mountTouchControls, gaitFromStick } from '../input/TouchControls.js';
 import { Sfx, thump, chime } from '../audio/Sfx.js';
-import { hitSpark, dust } from '../fx/HitFx.js';
+import { hitSpark, dust, dodgeFlash } from '../fx/HitFx.js';
 import { StyleMeter } from '../ui/StyleMeter.js';
 
 export class TestLevel extends Phaser.Scene {
@@ -24,6 +25,16 @@ export class TestLevel extends Phaser.Scene {
       new PracticeTarget(this, 320, 'cushion'),
       new PracticeTarget(this, 445, 'straw'),
     ];
+    this.enemies = [
+      new Enemy(this, 1420, 'bulldog', 5),
+      new Enemy(this, 1960, 'possum', 6),
+    ];
+    this.enemyAutoAI = true;
+    this.hideHud = new URLSearchParams(location.search).get('hud') === '0';
+    if (this.hideHud) {
+      const ui = document.getElementById('touch-ui');
+      if (ui) ui.style.display = 'none';
+    }
 
     this.physics.add.collider(this.paddy.sprite, this.ground);
     this.physics.add.collider(
@@ -243,6 +254,12 @@ export class TestLevel extends Phaser.Scene {
       }),
       gaitFromStick,
       targets: () => this.targets.map((t) => t.debugState()),
+      enemies: () => this.enemies.map((e) => e.debugState()),
+      setAutoAI: (on) => { this.enemyAutoAI = !!on; },
+      triggerEnemyAttack: (i, dir) => this.enemies[i] && this.enemies[i].triggerAttack(dir),
+      resetEnemies: (xs) => {
+        this.enemies.forEach((e, i) => e.reset(xs && xs[i] !== undefined ? xs[i] : e.homeX));
+      },
       style: () => this.meter.state(),
       clock: () => this.clock,
       flicks: () => this.inputState.flickCount || 0,
@@ -259,9 +276,9 @@ export class TestLevel extends Phaser.Scene {
     const move = combat.hitInfo();
     const dir = this.paddy.facing;
     const hitNow = [];
-    for (const target of this.targets) {
+    for (const target of [...this.targets, ...this.enemies]) {
       const tb = target.getBounds();
-      if (!overlaps(hb, tb)) continue;
+      if (!tb || !overlaps(hb, tb)) continue;
       const res = target.hit(combat.serial, move, dir);
       if (!res) continue;
       hitNow.push(target);
@@ -292,6 +309,28 @@ export class TestLevel extends Phaser.Scene {
     if (this.physics.world.isPaused) this.physics.world.resume();
   }
 
+  _resolveEnemyAttacks() {
+    const s = this.paddy.sprite;
+    const pb = { x: s.x - 24, y: s.y - 54, w: 48, h: 54 };
+    for (const e of this.enemies) {
+      const ab = e.getAttackHitbox();
+      if (!ab || !overlaps(pb, ab)) continue;
+      if (this.paddy.isInvulnerable()) {
+        if (!e.attackDodged) {
+          e.attackDodged = true;
+          dodgeFlash(this, s.x, s.y, this.paddy.facing);
+          chime();
+        }
+      } else if (!e.attackHit) {
+        e.attackHit = true;
+        // Gentle family-friendly knockback nudge if caught without rolling
+        s.body.setVelocityX(e.facing * 240);
+        s.body.setVelocityY(-180);
+        this.cameras.main.shake(70, 0.003);
+      }
+    }
+  }
+
   _drawHitbox() {
     if (!this._hitboxGfx) return;
     this._hitboxGfx.clear();
@@ -315,7 +354,6 @@ export class TestLevel extends Phaser.Scene {
     if (!this.paddy) return;
     this.inputState.sync();
     if (this._hitStopLeft > 0) {
-      // Frozen on a hit: only the hit targets shiver.
       this._hitStopLeft -= delta;
       this.paddy.combat.frozen += delta;
       for (const t of this._frozenTargets) t.jitter(true);
@@ -329,12 +367,14 @@ export class TestLevel extends Phaser.Scene {
     const dt = step / 1000;
     this.paddy.update(this.clock, step, this.inputState);
     for (const t of this.targets) t.update(dt);
+    const px = this.paddy.sprite.x;
+    for (const e of this.enemies) e.update(dt, px, this._autoEnemyAI);
     this._resolveHits();
+    this._resolveEnemyAttacks();
     this.meter.update(this.clock, dt);
     this._drawHitbox();
     this._log({});
 
-    // Soft respawn if he somehow drops out of the world.
     if (this.paddy.sprite.y > WORLD.height + 80) {
       this.paddy.sprite.setPosition(WORLD.spawnX, WORLD.spawnY);
       this.paddy.sprite.body.setVelocity(0, 0);

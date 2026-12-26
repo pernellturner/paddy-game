@@ -145,8 +145,8 @@ export const FEEL = {
 // Dodge roll (ground) and air dash. Times in ms, speeds in px/s.
 export const DODGE = {
   rollTime: 300,
-  rollSpeed: 720,
-  rollEndSpeed: 260,     // eases from rollSpeed down to this
+  rollSpeed: 760,
+  rollEndSpeed: 280,     // eases from rollSpeed down to this
   invulnTime: 220,       // safe from hits for this long
   jumpCancelAt: 0.45,    // fraction of the roll after which jump cancels it
   attackCancelAt: 0.55,  // fraction after which a swipe cancels it
@@ -180,9 +180,9 @@ export const MOVES = {
       G('kt_swipe_g_04', 110, 'recover', { angle: 1 }),
     ],
     lunge: 28,
-    hitbox: { x: 10, y: -88, w: 120, h: 84 },
-    arc: { x: 24, y: -34, r: 54, from: -70, to: 45, width: 13, color: 0xffffff, glow: 0xa8e4ff },
-    knock: { x: 170, y: -110 },
+    hitbox: { x: 10, y: -88, w: 124, h: 84 },
+    arc: { x: 34, y: -30, r: 34, from: -55, to: 40, width: 7, color: 0xffffff, glow: 0xa8e4ff },
+    knock: { x: 110, y: -45 },
     airKnock: { x: 90, y: -300 },
     hitStop: 55, shake: 0.004, shakeTime: 70, style: 12, pitch: 1.0,
     windowOpen: 160, cancelAt: 190, next: 'swipe2', branch: 'twirl',
@@ -195,11 +195,11 @@ export const MOVES = {
       G('kt_swipe_g_03', 80, 'strike', { angle: -12, sx: 0.96, sy: 1.1 }),
       G('kt_swipe_g_04', 110, 'recover', { angle: -4 }),
     ],
-    lunge: 34,
-    hitbox: { x: 6, y: -112, w: 124, h: 108 },
-    arc: { x: 10, y: -58, r: 56, from: 60, to: -78, width: 14, color: 0xffffff, glow: 0xffe9a8 },
-    knock: { x: 210, y: -200 },
-    airKnock: { x: 100, y: -340 },
+    lunge: 24,
+    hitbox: { x: 6, y: -118, w: 128, h: 116 },
+    arc: { x: 22, y: -56, r: 38, from: 50, to: -72, width: 8, color: 0xffffff, glow: 0xffe9a8 },
+    knock: { x: 95, y: -575 },
+    airKnock: { x: 80, y: -420 },
     hitStop: 65, shake: 0.005, shakeTime: 80, style: 14, pitch: 1.15,
     windowOpen: 160, cancelAt: 190, next: 'swipe3', branch: 'flurry',
   },
@@ -212,11 +212,11 @@ export const MOVES = {
       G('kt_swipe_g_04', 170, 'recover', { angle: 0 }),
     ],
     lunge: 88,
-    lungeOnStrike: true, // glides smoothly from launch through the pounce and into the skid
-    hitbox: { x: 0, y: -96, w: 150, h: 92 },
-    arc: { x: 26, y: -38, r: 62, from: -58, to: 52, width: 18, color: 0xffffff, glow: 0xffc4e0, double: true },
-    knock: { x: 560, y: -340 },
-    airKnock: { x: 460, y: -260 },
+    lungeOnStrike: true, // big forward leap pounce
+    hitbox: { x: -48, y: -150, w: 195, h: 150 },
+    arc: { x: 38, y: -34, r: 40, from: -48, to: 42, width: 10, color: 0xffffff, glow: 0xffc4e0, double: true },
+    knock: { x: 660, y: -360 },
+    airKnock: { x: 520, y: -280 },
     hitStop: 120, shake: 0.011, shakeTime: 170, style: 24, pitch: 0.8, heavy: true,
     windowOpen: 290, cancelAt: 320, next: 'swipe1',
   },
@@ -247,10 +247,10 @@ export const MOVES = {
       G('kt_swipe_g_03', 70, 'strike', { angle: 3 }),
       G('kt_swipe_g_04', 120, 'recover'),
     ],
-    lunge: 10,
-    hitbox: { x: -110, y: -96, w: 240, h: 96 },
-    arc: { x: 0, y: -44, r: 70, from: -200, to: 160, width: 14, color: 0xffffff, glow: 0xc8b8ff },
-    knock: { x: 230, y: -170 },
+    lunge: 18,
+    hitbox: { x: -110, y: -100, w: 240, h: 100 },
+    arc: { x: 0, y: -44, r: 44, from: -190, to: 150, width: 8, color: 0xffffff, glow: 0xc8b8ff },
+    knock: { x: 240, y: -175 },
     airKnock: { x: 120, y: -330 },
     hitStop: 75, shake: 0.006, shakeTime: 90, style: 20, pitch: 1.05,
     windowOpen: 250, cancelAt: 280, next: 'swipe2',
@@ -271,9 +271,9 @@ export const MOVES = {
         hit: { knock: { x: 380, y: -260 }, airKnock: { x: 300, y: -300 }, hitStop: 100, shake: 0.009, shakeTime: 130, heavy: true } }),
       G('kt_swipe_g_04', 150, 'recover'),
     ],
-    lunge: 40,
-    hitbox: { x: 10, y: -96, w: 128, h: 92 },
-    arc: { x: 52, y: -46, r: 54, from: -60, to: 50, width: 11, color: 0xffffff, glow: 0xffe9a8 },
+    lunge: 44,
+    hitbox: { x: 8, y: -120, w: 136, h: 118 },
+    arc: { x: 52, y: -46, r: 36, from: -55, to: 45, width: 7, color: 0xffffff, glow: 0xffe9a8 },
     knock: { x: 50, y: -40 },
     airKnock: { x: 30, y: -220 },
     hitStop: 35, shake: 0.003, shakeTime: 50, style: 8, pitch: 1.35,
@@ -288,10 +288,10 @@ export const MOVES = {
       G('kt_swipe_a_03', 75, 'strike', { angle: 6, sx: 1.05, sy: 0.96 }),
       G('kt_swipe_a_04', 90, 'recover', { angle: 2 }),
     ],
-    hitbox: { x: 0, y: -110, w: 128, h: 116 },
-    arc: { x: 50, y: -50, r: 58, from: -80, to: 60, width: 13, color: 0xffffff, glow: 0xa8e4ff },
-    knock: { x: 120, y: -220 },
-    airKnock: { x: 60, y: -360 },
+    hitbox: { x: 0, y: -115, w: 134, h: 120 },
+    arc: { x: 50, y: -50, r: 38, from: -70, to: 55, width: 8, color: 0xffffff, glow: 0xa8e4ff },
+    knock: { x: 120, y: -240 },
+    airKnock: { x: 60, y: -380 },
     hitStop: 55, shake: 0.004, shakeTime: 70, style: 14, pitch: 1.1,
     windowOpen: 140, cancelAt: 160, next: 'air2',
   },
@@ -303,10 +303,10 @@ export const MOVES = {
       G('kt_swipe_a_03', 80, 'strike', { angle: -14, sx: 0.96, sy: 1.08 }),
       G('kt_swipe_a_04', 90, 'recover', { angle: -5 }),
     ],
-    hitbox: { x: 0, y: -124, w: 128, h: 128 },
-    arc: { x: 46, y: -54, r: 62, from: 75, to: -70, width: 14, color: 0xffffff, glow: 0xffe9a8 },
-    knock: { x: 130, y: -240 },
-    airKnock: { x: 70, y: -380 },
+    hitbox: { x: 0, y: -128, w: 134, h: 132 },
+    arc: { x: 46, y: -54, r: 40, from: 70, to: -65, width: 8, color: 0xffffff, glow: 0xffe9a8 },
+    knock: { x: 130, y: -260 },
+    airKnock: { x: 70, y: -450 },
     hitStop: 60, shake: 0.005, shakeTime: 80, style: 16, pitch: 1.25,
     windowOpen: 130, cancelAt: 150, next: 'air3',
   },
@@ -318,13 +318,13 @@ export const MOVES = {
       G('kt_swipe_a_03', 90, 'strike', { angle: 18, sx: 1.12, sy: 0.92 }),
       G('kt_swipe_a_04', 140, 'recover', { angle: 8 }),
     ],
-    hitbox: { x: -20, y: -120, w: 160, h: 140 },
-    arc: { x: 30, y: -46, r: 76, from: -150, to: 120, width: 18, color: 0xffffff, glow: 0xffc4e0, double: true },
+    hitbox: { x: -20, y: -125, w: 165, h: 145 },
+    arc: { x: 30, y: -46, r: 42, from: -140, to: 110, width: 10, color: 0xffffff, glow: 0xffc4e0 },
     knock: { x: 460, y: -200 },
-    airKnock: { x: 380, y: 520 }, // slams an airborne target down
-    hitStop: 110, shake: 0.01, shakeTime: 150, style: 24, pitch: 0.85, heavy: true,
+    airKnock: { x: 140, y: 740 }, // slams an airborne enemy straight into the grass to bounce!
+    hitStop: 115, shake: 0.011, shakeTime: 160, style: 24, pitch: 0.85, heavy: true,
     endHang: true, // Paddy drops after the slam
-    diveVy: 900,   // ...fast, so the dive drawings carry him down to the smash
+    diveVy: 980,   // ...fast, so the dive drawings carry him down to the smash
     windowOpen: 250, cancelAt: 270, next: 'air1',
   },
 };
@@ -332,24 +332,19 @@ export const MOVES = {
 export const COMBO = {
   groundStart: 'swipe1',
   airStart: 'air1',
-  // Timing (all in ms). A tap counts as "on the beat" (clean chain + a little
-  // flash and click) if it lands from the move's windowOpen up to niceAfter
-  // ms after the move ends.
   niceAfter: 90,
-  chainWindow: 200,    // after a move ends: tap within this = normal next hit
-  branchWindow: 650,   // tap between chainWindow and this = the PAUSE branch
-                       // later than this = start over from the first hit
-  niceHitStopBonus: 20, // on-the-beat hits freeze a touch longer
+  chainWindow: 200,
+  branchWindow: 650,
+  niceHitStopBonus: 20,
   niceStyleBonus: 1.3,
-  chargeTime: 400,     // hold the swipe this long, then let go = launcher
-  groundMoveMul: 0.15, // stick barely moves Paddy during a ground hit (the lunge does it)
+  chargeTime: 400,
+  groundMoveMul: 0.15,
   airMoveMul: 0.5,
-  hangGravityMul: 0.12, // gravity while swiping in the air (the "hang")
-  hangLift: -90,       // small upward pop when an air swipe starts
-  maxHangs: 6,         // per trip into the air, so he can't fly forever
+  hangGravityMul: 0.08, // crisp air hang while juggling
+  hangLift: -115,       // clear upward pop when an air swipe starts
+  maxHangs: 6,
 };
 
-// Combo counter and style rank, shown small in the top-right corner.
 export const STYLE = {
   ranks: [
     { letter: 'D', word: 'Dandy', at: 0, color: '#9fb4c4' },
@@ -359,9 +354,9 @@ export const STYLE = {
     { letter: 'S', word: 'Stylish!', at: 320, color: '#ff8ac2' },
   ],
   max: 420,
-  decayDelay: 900,  // ms after a hit before points start draining
+  decayDelay: 900,
   decayPerSec: 70,
-  dropAfter: 2200,  // no hits for this long = combo over
-  repeatPenalty: 0.5, // same move three times running scores half
-  airBonus: 1.4,    // hitting a target that's in the air
+  dropAfter: 2200,
+  repeatPenalty: 0.5,
+  airBonus: 1.4,
 };
