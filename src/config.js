@@ -324,6 +324,7 @@ export const MOVES = {
     airKnock: { x: 380, y: 520 }, // slams an airborne target down
     hitStop: 110, shake: 0.01, shakeTime: 150, style: 24, pitch: 0.85, heavy: true,
     endHang: true, // Paddy drops after the slam
+    diveVy: 900,   // ...fast, so the dive drawings carry him down to the smash
     windowOpen: 250, cancelAt: 270, next: 'air1',
   },
 };

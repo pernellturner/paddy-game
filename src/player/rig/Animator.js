@@ -229,6 +229,33 @@ const VSWIPE = {
   },
 };
 
+/**
+ * Pernell's Venice dodge roll, air combo and Spin Slam drawings.
+ * Same 0.375 scale, eye line and foot line as the gallop / jump drawings,
+ * on a bigger 480x330 canvas (48 px extra each side, 40 px above) so tails
+ * and stretched paws are never cut off. Foot at (191, 285).
+ */
+const VACT = {
+  frames: 8,
+  cellW: 480,
+  cellH: 330,
+  footX: 191,
+  footY: 285,
+  // roll progress (0..1 of the 300 ms roll) where each drawing ends
+  rollCuts: [0.10, 0.22, 0.38, 0.54, 0.68, 0.80, 0.90],
+  ballRollDeg: 50,
+  air: {
+    // Air Swipe (235 ms): wind-up 0-70, strike 70-145, recover 145-235
+    air1: [[60, 0], [95, 1], [150, 2], [99999, 3]],
+    // Air Rake (215 ms): wind-up 0-45, strike 45-125, recover 125-215
+    air2: [[45, 4], [110, 5], [160, 6], [99999, 7]],
+  },
+  slamDiveAt: 140,   // end of the spin (wind-up); the dive drawings follow
+  slam6: 0.06,       // smash on landing
+  slam7: 0.07,       // low landing
+  slam8: 0.08,       // rise to ready
+};
+
 export class Animator {
   constructor(paddy) {
     this.p = paddy;
@@ -238,6 +265,7 @@ export class Animator {
     this._initVenice();
     this._initVJump();
     this._initVSwipe();
+    this._initVAct();
     this.phase = 0;
     this.g = 0;
     this.moving = 0;
@@ -423,6 +451,10 @@ export class Animator {
         else idx = 7;
       }
     }
+    // after a Spin Slam's own landing drawings (6-8), don't replay the
+    // jump's landing crouch
+    if (this.slamLandHold && st.onFloor) this.vjLand = null;
+    if (!st.onFloor) this.slamLandHold = false;
     const img = this.vj;
     // clean swaps: the drawings and the puppet never sit half on top of
     // each other (a cross-fade reads as a ghost / double image)
@@ -506,6 +538,143 @@ export class Animator {
     rig.root.setAlpha(0);
     if (this.vg) this.vg.setAlpha(0);
     if (this.vj) this.vj.setVisible(false);
+  }
+
+  _initVAct() {
+    const scene = this.scene;
+    this.va = {};
+    const mk = (key, texKey, prefix, depth) => {
+      if (!scene.textures.exists(texKey)) return null;
+      const tex = scene.textures.get(texKey);
+      for (let i = 0; i < VACT.frames; i++) {
+        const k = prefix + i;
+        if (!tex.has(k)) tex.add(k, 0, i * VACT.cellW, 0, VACT.cellW, VACT.cellH);
+      }
+      const img = scene.add.image(0, 0, texKey, prefix + '0');
+      img.setOrigin(VACT.footX / VACT.cellW, VACT.footY / VACT.cellH);
+      img.setDepth(depth);
+      img.setVisible(false);
+      return { img, prefix, idx: -1 };
+    };
+    this.va.roll = mk('roll', 'paddyVeniceRoll', 'vr', 10.4);
+    this.va.air = mk('air', 'paddyVeniceAir', 'va', 10.4);
+    this.va.slam = mk('slam', 'paddyVeniceSlam', 'vk', 10.4);
+    this.vaOn = null;       // which drawing set is showing
+    this.slamSeq = null;    // Spin Slam progress (continues onto the ground)
+    this.slamLandT = 0;
+    this.slamLanded = false;
+    this.slamWasFloor = true;
+    this.rollWas = false;
+  }
+
+  _vaShow(which, idx, st, rot) {
+    const rig = this.rig;
+    for (const k of ['roll', 'air', 'slam']) {
+      const o = this.va[k];
+      if (o && k !== which) o.img.setVisible(false);
+    }
+    const o = this.va[which];
+    if (idx !== o.idx) { o.img.setFrame(o.prefix + idx); o.idx = idx; }
+    o.img.setVisible(true);
+    o.img.setAlpha(1);
+    o.img.setRotation(rot || 0);
+    o.img.setPosition(st.x, st.y);
+    o.img.setScale(rig.root.scaleX, rig.root.scaleY);
+    rig.ghostSource = o.img;
+    rig.root.setAlpha(0);
+    if (this.vg) this.vg.setAlpha(0);
+    if (this.vj) this.vj.setVisible(false);
+    if (this.vs) this.vs.setVisible(false);
+    this.vaOn = which;
+  }
+
+  _vaHide() {
+    if (!this.vaOn) return;
+    for (const k of ['roll', 'air', 'slam']) if (this.va[k]) this.va[k].img.setVisible(false);
+    this.vaOn = null;
+    this.rig.ghostSource = null;
+  }
+
+  /**
+   * Venice dodge roll, air combo and Spin Slam drawings.
+   *  roll: 1 crouch-tuck, 2 dive, 3-5 ball (rolling forward), 6 uncurl,
+   *        7 land low, 8 spring into a run -> gallop if still moving, idle if not
+   *  air1: 1 cock, 2 slash, 3 full reach, 4 twist follow-through
+   *  air2: 5 upward rake, 6 rake peak, 7 curl, 8 airborne ready
+   *        then straight back to the jump's falling drawing
+   *  slam: 1-3 spin in the air, 4-5 dive down, 6 paw smash on landing,
+   *        7 low landing, 8 rise to ready -> idle or gallop
+   */
+  _vact(dt, st, mode) {
+    if (!this.va.roll && !this.va.air && !this.va.slam) return;
+    const rig = this.rig;
+    const c = st.combat;
+    const rolling = mode === 'roll' && !!this.va.roll;
+
+    // ---- Spin Slam sequence ------------------------------------------------
+    let slam = null;
+    if (this.va.slam) {
+      const inSlam = c.state === 'hit' && c.key === 'air3';
+      if (inSlam && !this.slamSeq) { this.slamSeq = { t: 0 }; this.slamLanded = false; this.slamLandT = 0; }
+      if (this.slamSeq) {
+        const interrupted = rolling || mode === 'dash' || c.state === 'charge'
+          || (c.state === 'hit' && c.key !== 'air3') || (st.djAge !== null && st.djAge !== undefined);
+        if (interrupted) this.slamSeq = null;
+      }
+      if (this.slamSeq) {
+        this.slamSeq.t = inSlam ? c.elapsed : this.slamSeq.t + dt * 1000;
+        if (st.onFloor && !this.slamLanded && this.slamSeq.t >= VACT.slamDiveAt) {
+          this.slamLanded = true; this.slamLandT = 0;
+          // small thud as the paws smash down (the move's own shake plays at the dive)
+          this.scene.cameras.main.shake(90, 0.004);
+        }
+        if (this.slamLanded) {
+          this.slamLandHold = true;
+          this.slamLandT += dt;
+          if (!st.onFloor) { this.slamSeq = null; }
+          else if (this.slamLandT >= VACT.slam6 + VACT.slam7 + VACT.slam8) this.slamSeq = null;
+        } else if (!inSlam && st.onFloor) {
+          // move ended on the ground without the dive flag: land now
+          this.slamLanded = true; this.slamLandT = 0;
+        } else if (!inSlam && this.slamSeq.t > 140 + 90 + 140 + 400) this.slamSeq = null;
+      }
+      if (this.slamSeq) {
+        const t = this.slamSeq.t;
+        if (this.slamLanded) {
+          const lt = this.slamLandT;
+          slam = lt < VACT.slam6 ? 5 : (lt < VACT.slam6 + VACT.slam7 ? 6 : 7);
+        } else if (t < 47) slam = 0;
+        else if (t < 94) slam = 1;
+        else if (t < VACT.slamDiveAt) slam = 2;
+        else if (t < VACT.slamDiveAt + 17) slam = 3;
+        else slam = 4;
+      }
+    }
+
+    // ---- pick a drawing ----------------------------------------------------
+    let which = null, idx = -1, rot = 0;
+    if (rolling) {
+      const u = st.dodge.progress;
+      const cuts = VACT.rollCuts;
+      idx = cuts.length;
+      for (let i = 0; i < cuts.length; i++) { if (u < cuts[i]) { idx = i; break; } }
+      which = 'roll';
+      if (idx >= 2 && idx <= 4) {
+        // the ball rolls forward a little between the three ball drawings
+        const a = cuts[1], b = cuts[4];
+        rot = ((u - a) / (b - a)) * VACT.ballRollDeg * Math.PI / 180 * (rig.root.scaleX < 0 ? -1 : 1);
+      }
+    } else if (slam !== null) {
+      which = 'slam'; idx = slam;
+    } else if (this.va.air && c.state === 'hit' && (c.key === 'air1' || c.key === 'air2')) {
+      const plan = VACT.air[c.key];
+      idx = plan[plan.length - 1][1];
+      for (const [end, f] of plan) { if (c.elapsed < end) { idx = f; break; } }
+      which = 'air';
+    }
+
+    if (which) this._vaShow(which, idx, st, rot);
+    else this._vaHide();
   }
 
   get root() {
@@ -1036,6 +1205,7 @@ export class Animator {
     this._venice(dt, st, mode);
     this._vjump(dt, st, mode);
     this._vswipe(dt, st, mode);
+    this._vact(dt, st, mode);
     return F;
   }
 

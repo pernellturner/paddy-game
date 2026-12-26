@@ -23,6 +23,9 @@ export class BootScene extends Phaser.Scene {
     this.load.image('paddyVenice', 'assets/paddy/venice-gallop.png');
     this.load.image('paddyVeniceJump', 'assets/paddy/venice-jump.png');
     this.load.image('paddyVeniceSwipe', 'assets/paddy/venice-swipe-flowing.png');
+    this.load.image('paddyVeniceRoll', 'assets/paddy/venice-roll.png');
+    this.load.image('paddyVeniceAir', 'assets/paddy/venice-airswipe.png');
+    this.load.image('paddyVeniceSlam', 'assets/paddy/venice-spinslam.png');
   }
 
   create() {

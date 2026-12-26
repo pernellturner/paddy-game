@@ -283,7 +283,8 @@ export class Combat {
     }
     if (m.endHang) {
       this.hanging = false;
-      s.body.setVelocityY(240);
+      // Spin Slam: dive straight down fast (drawing frames 4-5) to the ground
+      s.body.setVelocityY(m.diveVy || 240);
     }
   }
 
