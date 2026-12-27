@@ -26,6 +26,12 @@ export class BootScene extends Phaser.Scene {
     this.load.image('paddyVeniceRoll', 'assets/paddy/venice-roll.png');
     this.load.image('paddyVeniceAir', 'assets/paddy/venice-airswipe.png');
     this.load.image('paddyVeniceSlam', 'assets/paddy/venice-spinslam.png');
+    // 5 new 8-frame Dead Cells-style Venice combo sheets (480x330 cells, scale 0.375)
+    this.load.image('paddyComboSwipe', 'assets/paddy/venice-combo-pawswipe.png');
+    this.load.image('paddyComboRake', 'assets/paddy/venice-combo-risingrake.png');
+    this.load.image('paddyComboPounce', 'assets/paddy/venice-combo-pounce.png');
+    this.load.image('paddyComboAir', 'assets/paddy/venice-combo-airslash.png');
+    this.load.image('paddyComboSlam', 'assets/paddy/venice-combo-spinslam.png');
     // Family-friendly enemies (Grumpy Bulldog & Cheeky Possum)
     const enemyActs = ['idle', 'wind', 'atk', 'hurt', 'air', 'ko'];
     for (const [kind, dir] of [['bulldog', 'bulldog'], ['possum', 'possum']]) {

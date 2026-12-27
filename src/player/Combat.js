@@ -219,8 +219,8 @@ export class Combat {
       }
       body.setVelocityX(body.velocity.x * 0.35 + this.p.facing * 75);
     } else {
-      body.setVelocityX(body.velocity.x * 0.45);
-      if (this.move.lunge) dust(this.scene, this.p.sprite.x, this.p.sprite.y, this.p.facing, 3);
+      body.setVelocityX(body.velocity.x * 0.55);
+      if (this.move.lunge) dust(this.scene, this.p.sprite.x, this.p.sprite.y, this.p.facing, this.move.heavy ? 6 : 4);
     }
     this.p.onAttackStart();
   }
@@ -261,12 +261,13 @@ export class Combat {
         this.p.sprite.x += step * this.p.facing;
       }
     }
-    // Speed ghosts on the big moves.
-    if (this.move.heavy || this.move.hop) {
+    // Subtle motion afterimage on fast moves only (big lunges, spin, dive, strike burst).
+    const fastMove = this.move.heavy || this.move.hop || this.key === 'twirl' || this.phase === 'strike';
+    if (fastMove) {
       this.ghostT -= ms;
       if (this.phase !== 'recover' && this.ghostT <= 0) {
-        this.ghostT = 40;
-        afterimage(this.scene, this.p.rig || this.p.view, 0xffe0f0, 0.35, 150);
+        this.ghostT = this.move.heavy ? 36 : 55;
+        afterimage(this.scene, this.p.rig || this.p.view, 0xfff0c4, this.move.heavy ? 0.32 : 0.22, 120);
       }
     }
   }

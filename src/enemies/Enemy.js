@@ -165,11 +165,11 @@ export class Enemy {
     this.hp = Math.max(0, this.hp - dmg);
     if (this.hp <= 0) this.defeated = true;
 
-    // Crisp white hit flash + squash/stretch
-    this.flashLeft = 115;
+    // Very brief 1-2 frame white hit flash + punchy squash/stretch
+    this.flashLeft = 30;
     this.sprite.setTintFill(0xffffff);
-    const sx = this.spec.scale * (move.heavy ? 1.24 : 1.14);
-    const sy = this.spec.scale * (move.heavy ? 0.78 : 0.88);
+    const sx = this.spec.scale * (move.heavy ? 1.30 : 1.20);
+    const sy = this.spec.scale * (move.heavy ? 0.72 : 0.82);
     this.scene.tweens.killTweensOf(this.sprite);
     this.sprite.setScale(sx, sy);
     this.scene.tweens.add({

@@ -82,6 +82,8 @@ export class TestLevel extends Phaser.Scene {
     const s = this.paddy.sprite;
     this.lookAhead = 0;
     this.camVel = 0;
+    this._camKickX = 0;
+    this._camKickY = 0;
     this.camX = Phaser.Math.Clamp(s.x - GAME.width / 2, 0, WORLD.width - GAME.width);
     this.camAim = s.x - GAME.width / 2;
     cam.setScroll(this.camX, 0);
@@ -112,8 +114,14 @@ export class TestLevel extends Phaser.Scene {
     this.camVel = (this.camVel - omega * temp) * decay;
     this.camX = target + (change + temp) * decay;
     const cam = this.cameras.main;
-    if (cam.zoom !== 1) cam.setScroll(this.camX, s.y - 50 - GAME.height / 2); // close-up debug view
-    else cam.setScroll(this.camX, 0);
+    // Decay directional hit camera kick smoothly back to 0
+    const kDecay = Math.exp(-dt * 18);
+    this._camKickX = (this._camKickX || 0) * kDecay;
+    this._camKickY = (this._camKickY || 0) * kDecay;
+    if (Math.abs(this._camKickX) < 0.08) this._camKickX = 0;
+    if (Math.abs(this._camKickY) < 0.08) this._camKickY = 0;
+    if (cam.zoom !== 1) cam.setScroll(this.camX + this._camKickX, s.y - 50 - GAME.height / 2 + this._camKickY);
+    else cam.setScroll(this.camX + this._camKickX, this._camKickY);
   }
 
   _drawBackdrop() {
@@ -285,7 +293,9 @@ export class TestLevel extends Phaser.Scene {
       // Spark where the swipe and the target overlap.
       const x = (Math.max(hb.x, tb.x) + Math.min(hb.x + hb.w, tb.x + tb.w)) / 2;
       const y = (Math.max(hb.y, tb.y) + Math.min(hb.y + hb.h, tb.y + tb.h)) / 2;
-      hitSpark(this, x, y, dir, !!move.heavy);
+      const kn = res.airborne ? (move.airKnock || move.knock) : move.knock;
+      const sparkAng = kn && kn.y < -300 ? -38 : (kn && kn.y > 300 ? 55 : -10);
+      hitSpark(this, x, y, dir, !!move.heavy, sparkAng);
       const pts = move.style * (combat.nice ? COMBO.niceStyleBonus : 1);
       this.meter.addHit(this.clock, combat.key, pts, res.airborne);
     }
@@ -298,7 +308,11 @@ export class TestLevel extends Phaser.Scene {
     this._hitStopLeft = Math.max(this._hitStopLeft, move.hitStop);
     this._frozenTargets = hitNow;
     this.physics.world.pause();
-    this.cameras.main.shake(move.shakeTime, move.shake);
+    // Small directional camera kick along the blow vector (Dead Cells impact feel)
+    const kn0 = move.air ? (move.airKnock || move.knock) : move.knock;
+    this._camKickX = dir * (move.heavy ? 7.5 : 3.5);
+    this._camKickY = kn0 && kn0.y < -300 ? -4.5 : (kn0 && kn0.y > 300 ? 7.0 : 0);
+    if (move.heavy) this.cameras.main.shake(move.shakeTime, move.shake * 0.7);
     this._shakeUntil = this.time.now + move.shakeTime;
   }
 
@@ -356,7 +370,13 @@ export class TestLevel extends Phaser.Scene {
     if (this._hitStopLeft > 0) {
       this._hitStopLeft -= delta;
       this.paddy.combat.frozen += delta;
-      for (const t of this._frozenTargets) t.jitter(true);
+      for (const t of this._frozenTargets) {
+        t.jitter(true);
+        if (t.flashLeft > 0) {
+          t.flashLeft -= delta;
+          if (t.flashLeft <= 0 && t.sprite) t.sprite.clearTint();
+        }
+      }
       if (this._hitStopLeft <= 0) this._endHitStop();
       this._drawHitbox();
       this._log({ hitStop: true });

@@ -259,6 +259,45 @@ const VACT = {
   slam8: 0.08,       // rise to ready
 };
 
+
+/**
+ * 8-frame Dead Cells-style Venice combo sheets (480x330 cells, foot at 191,285).
+ * Each 8-frame sheet runs: 0-1 anticipation -> 2-3 smear strike -> 4-5 follow-through -> 6-7 recovery.
+ * Any sheet not present falls back seamlessly to VSWIPE / VACT.
+ */
+const VCOMBO = {
+  frames: 8,
+  cellW: 480,
+  cellH: 330,
+  footX: 191,
+  footY: 285,
+  // Map combat move key -> { tex, prefix, cuts: [[endMs, frameIdx], ...] }
+  // Ground & air moves play anticipation fast (0-1), snappy 2-frame smear strike (2-3),
+  // held follow-through (4-5), then recovery (6-7) if unchained.
+  moves: {
+    swipe1: {
+      tex: 'paddyComboSwipe', prefix: 'cs',
+      cuts: [[24, 0], [48, 1], [70, 2], [92, 3], [128, 4], [164, 5], [200, 6], [99999, 7]],
+    },
+    swipe2: {
+      tex: 'paddyComboRake', prefix: 'cr',
+      cuts: [[25, 0], [50, 1], [74, 2], [98, 3], [136, 4], [174, 5], [210, 6], [99999, 7]],
+    },
+    swipe3: {
+      tex: 'paddyComboPounce', prefix: 'cp',
+      cuts: [[42, 0], [85, 1], [112, 2], [142, 3], [188, 4], [234, 5], [278, 6], [99999, 7]],
+    },
+    air1: {
+      tex: 'paddyComboAir', prefix: 'ca',
+      cuts: [[24, 0], [48, 2], [74, 3], [105, 4], [150, 5], [99999, 6]],
+    },
+    air2: {
+      tex: 'paddyComboAir', prefix: 'ca',
+      cuts: [[22, 1], [45, 2], [72, 4], [105, 5], [155, 6], [99999, 7]],
+    },
+  },
+};
+
 export class Animator {
   constructor(paddy) {
     this.p = paddy;
@@ -269,6 +308,7 @@ export class Animator {
     this._initVJump();
     this._initVSwipe();
     this._initVAct();
+    this._initVCombo();
     this.phase = 0;
     this.g = 0;
     this.moving = 0;
@@ -543,6 +583,65 @@ export class Animator {
     if (this.vj) this.vj.setVisible(false);
   }
 
+
+  _initVCombo() {
+    const scene = this.scene;
+    this.vc = {};
+    const made = {};
+    for (const [mkey, spec] of Object.entries(VCOMBO.moves)) {
+      if (!scene.textures.exists(spec.tex)) continue;
+      if (!made[spec.tex]) {
+        const tex = scene.textures.get(spec.tex);
+        for (let i = 0; i < VCOMBO.frames; i++) {
+          const k = spec.prefix + i;
+          if (!tex.has(k)) tex.add(k, 0, i * VCOMBO.cellW, 0, VCOMBO.cellW, VCOMBO.cellH);
+        }
+        const img = scene.add.image(0, 0, spec.tex, spec.prefix + '0');
+        img.setOrigin(VCOMBO.footX / VCOMBO.cellW, VCOMBO.footY / VCOMBO.cellH);
+        img.setDepth(10.45);
+        img.setVisible(false);
+        made[spec.tex] = { img, prefix: spec.prefix, idx: -1 };
+      }
+      this.vc[mkey] = { ...made[spec.tex], cuts: spec.cuts, tex: spec.tex };
+    }
+    this.vcImgs = Object.values(made);
+    this.vcOn = false;
+  }
+
+  _vcombo(dt, st, mode) {
+    if (!this.vcImgs || !this.vcImgs.length) return false;
+    const c = st.combat;
+    const entry = mode.startsWith('act:') && c.state === 'hit' ? this.vc[c.key] : null;
+    if (!entry) {
+      if (this.vcOn) {
+        for (const o of this.vcImgs) o.img.setVisible(false);
+        this.vcOn = false;
+      }
+      return false;
+    }
+    for (const o of this.vcImgs) {
+      if (o.img !== entry.img) o.img.setVisible(false);
+    }
+    const t = c.elapsed;
+    let idx = entry.cuts[entry.cuts.length - 1][1];
+    for (const [end, f] of entry.cuts) { if (t < end) { idx = f; break; } }
+    if (idx !== entry.idx) { entry.img.setFrame(entry.prefix + idx); entry.idx = idx; }
+    const rig = this.rig;
+    entry.img.setVisible(true);
+    entry.img.setAlpha(1);
+    entry.img.setRotation(0);
+    entry.img.setPosition(st.x, st.y);
+    entry.img.setScale(rig.root.scaleX, rig.root.scaleY);
+    rig.ghostSource = entry.img;
+    rig.root.setAlpha(0);
+    if (this.vg) this.vg.setAlpha(0);
+    if (this.vj) this.vj.setVisible(false);
+    if (this.vs) this.vs.setVisible(false);
+    this._vaHide();
+    this.vcOn = true;
+    return true;
+  }
+
   _initVAct() {
     const scene = this.scene;
     this.va = {};
@@ -561,7 +660,8 @@ export class Animator {
     };
     this.va.roll = mk('roll', 'paddyVeniceRoll', 'vr', 10.4);
     this.va.air = mk('air', 'paddyVeniceAir', 'va', 10.4);
-    this.va.slam = mk('slam', 'paddyVeniceSlam', 'vk', 10.4);
+    const slamTex = scene.textures.exists('paddyComboSlam') ? 'paddyComboSlam' : 'paddyVeniceSlam';
+    this.va.slam = mk('slam', slamTex, 'vk', 10.4);
     this.vaOn = null;       // which drawing set is showing
     this.slamSeq = null;    // Spin Slam progress (continues onto the ground)
     this.slamLandT = 0;
@@ -646,12 +746,13 @@ export class Animator {
         const t = this.slamSeq.t;
         if (this.slamLanded) {
           const lt = this.slamLandT;
-          slam = lt < VACT.slam6 ? 5 : (lt < VACT.slam6 + VACT.slam7 ? 6 : 7);
-        } else if (t < 47) slam = 0;
-        else if (t < 94) slam = 1;
-        else if (t < VACT.slamDiveAt) slam = 2;
-        else if (t < VACT.slamDiveAt + 17) slam = 3;
-        else slam = 4;
+          slam = lt < VACT.slam6 + 0.03 ? 6 : 7;
+        } else if (t < 32) slam = 0;
+        else if (t < 64) slam = 1;
+        else if (t < 96) slam = 2;
+        else if (t < 125) slam = 3;
+        else if (t < 155) slam = 4;
+        else slam = 5;
       }
     }
 
@@ -670,8 +771,9 @@ export class Animator {
       }
     } else if (slam !== null) {
       which = 'slam'; idx = slam;
-      // Visible full 360-degree spin during the airborne spin phase (frames 1-3)
-      if (!this.slamLanded && this.slamSeq && this.slamSeq.t < VACT.slamDiveAt) {
+      // New paddyComboSlam already has a full 4-frame hand-drawn 360 somersault (frames 0-3),
+      // so only apply subtle code rotation if falling back to old paddyVeniceSlam!
+      if (!this.scene.textures.exists('paddyComboSlam') && !this.slamLanded && this.slamSeq && this.slamSeq.t < VACT.slamDiveAt) {
         const u = Math.min(1, this.slamSeq.t / VACT.slamDiveAt);
         rot = u * Math.PI * 2 * (rig.root.scaleX < 0 ? -1 : 1);
       }
@@ -1219,8 +1321,10 @@ export class Animator {
     rig.render(F, { x: st.x, y: st.y, facing: this.visFacing }, dt);
     this._venice(dt, st, mode);
     this._vjump(dt, st, mode);
-    this._vswipe(dt, st, mode);
-    this._vact(dt, st, mode);
+    if (!this._vcombo(dt, st, mode)) {
+      this._vswipe(dt, st, mode);
+      this._vact(dt, st, mode);
+    }
     return F;
   }
 
