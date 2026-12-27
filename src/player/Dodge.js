@@ -6,10 +6,11 @@ function easeOutQuad(t) {
 }
 
 /**
- * Dodge: a quick forward roll on the ground, or a short dash in the air
- * (once per jump). Paddy can't be hit for most of it. There is no roll
- * drawing yet, so the roll tumbles an existing jump frame around his middle
- * with see-through afterimages; the air dash stretches a run frame.
+ * Dodge:
+ *  - Forward flick on ground: existing forward dodge roll (unchanged).
+ *  - Backwards flick away from facing on ground: startled-cat back-spring!
+ *    Arched puffed hop backwards -> quick backflip -> crouched landing STILL facing the enemy.
+ *  - In the air: short air dash.
  */
 export class Dodge {
   constructor(paddy) {
@@ -17,6 +18,7 @@ export class Dodge {
     this.scene = paddy.scene;
     this.active = false;
     this.air = false;
+    this.kind = 'roll'; // 'roll' | 'backspring' | 'air'
     this.elapsed = 0;
     this.dir = 1;
     this.ghostT = 0;
@@ -29,18 +31,26 @@ export class Dodge {
     return onFloor || !this.airUsed;
   }
 
-  start(now, onFloor, dir) {
+  start(now, onFloor, dir, kind = 'roll') {
     this.active = true;
     this.air = !onFloor;
+    this.kind = this.air ? 'air' : kind;
     if (this.air) this.airUsed = true;
     this.elapsed = 0;
     this.dir = dir;
     this.ghostT = 0;
-    if (!this.air) dust(this.scene, this.p.sprite.x, this.p.sprite.y, dir, 5);
+    if (!this.air) {
+      dust(this.scene, this.p.sprite.x, this.p.sprite.y, dir, 5);
+      if (this.kind === 'backspring') {
+        // Nimble startled-cat upward spring backwards!
+        this.p.sprite.body.setVelocityY(-285);
+      }
+    }
   }
 
   get duration() {
-    return this.air ? DODGE.airDashTime : DODGE.rollTime;
+    if (this.air) return DODGE.airDashTime;
+    return this.kind === 'backspring' ? 330 : DODGE.rollTime;
   }
 
   get progress() {
@@ -48,12 +58,13 @@ export class Dodge {
   }
 
   get invulnerable() {
-    return this.active && this.elapsed < DODGE.invulnTime;
+    return this.active && this.elapsed < (this.kind === 'backspring' ? 250 : DODGE.invulnTime);
   }
 
   end(now) {
     if (!this.active) return;
     this.active = false;
+    this.kind = 'roll';
     this.readyAt = now + DODGE.cooldown;
   }
 
@@ -70,6 +81,9 @@ export class Dodge {
     if (this.air) {
       body.setVelocityX(this.dir * DODGE.airDashSpeed * (1 - 0.35 * easeOutQuad(u)));
       body.setVelocityY(0);
+    } else if (this.kind === 'backspring') {
+      const speed = 560 + (140 - 560) * easeOutQuad(u);
+      body.setVelocityX(this.dir * speed);
     } else {
       const speed = DODGE.rollSpeed + (DODGE.rollEndSpeed - DODGE.rollSpeed) * easeOutQuad(u);
       body.setVelocityX(this.dir * speed);
@@ -77,20 +91,26 @@ export class Dodge {
     this.ghostT -= dt * 1000;
     if (this.ghostT <= 0 && u < 0.9) {
       this.ghostT = DODGE.ghostEvery;
-      afterimage(this.scene, this.p.rig || this.p.view);
+      afterimage(this.scene, this.p.rig || this.p.view, this.kind === 'backspring' ? 0xd4f2ff : 0xbfe8ff, 0.38, 140);
     }
     if (u >= 1) {
+      if (this.kind === 'backspring') dust(this.scene, this.p.sprite.x, this.p.sprite.y, -this.dir, 4);
       this.end(now);
       return false;
     }
     return true;
   }
 
-  /** How Paddy looks during the dodge. */
   pose() {
     const u = this.progress;
-    if (this.air) {
-      return { frame: 'k_run_03', angle: 0, sx: 1.12, sy: 0.9 };
+    if (this.air) return { frame: 'k_run_03', angle: 0, sx: 1.12, sy: 0.9 };
+    if (this.kind === 'backspring') {
+      if (u < 0.18) return { frame: 'k_jump_00', angle: -10, sx: 0.92, sy: 1.18 };
+      if (u < 0.82) {
+        const t = (u - 0.18) / 0.64;
+        return { frame: 'k_jump_03', angle: -360 * easeOutQuad(t), sx: 0.94, sy: 0.94, pivot: true };
+      }
+      return { frame: 'k_jump_00', angle: 0, sx: 1.12, sy: 0.84 };
     }
     if (u < 0.14) return { frame: 'k_jump_00', angle: 0, sx: 1.1, sy: 0.84 };
     if (u < 0.86) {

@@ -292,9 +292,15 @@ export class Paddy {
       combat.cancel(time);
       this._setCrouching(false);
       this.djUntil = 0;
-      const dir = input.moveX ? Math.sign(input.moveX) : this.facing;
-      this.setFacing(dir);
-      dodge.start(time, onFloor, dir);
+      const rawDir = input.moveX ? Math.sign(input.moveX) : this.facing;
+      const isBackspring = onFloor && input.moveX && Math.sign(input.moveX) !== this.facing;
+      if (isBackspring) {
+        // Startled-cat back-spring: leap & backflip away while staying faced toward the enemy!
+        dodge.start(time, onFloor, rawDir, 'backspring');
+      } else {
+        this.setFacing(rawDir);
+        dodge.start(time, onFloor, rawDir, 'roll');
+      }
     }
     if (dodge.active) {
       const u = dodge.progress;

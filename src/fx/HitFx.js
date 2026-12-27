@@ -1,26 +1,20 @@
 // Code-drawn hit effects: Dead Cells-style swept crescent slash arcs,
-// directional hit sparks, afterimages, dust, shockwave, star KO poof.
-// Everything is eased and fades cleanly so the screen stays crisp.
+// directional hit sparks, speed lines, 3-stage charge aura with inward sparkles,
+// Mega Pounce Claw 3-claw-mark burst, afterimages, dust, shockwave, star KO poof.
 
 const DEG = Math.PI / 180;
 
 /**
- * Dead Cells-style swept crescent slash arc:
- * - Supports elliptical shapes (rx, ry) or circular (r) so every move has its
- *   own unmistakable silhouette (wide horizontal, tall upward, full 360 ring,
- *   downward aerial arc).
- * - Warm white-gold palette (amber-gold outer glow, bright gold body, crisp
- *   white-cream leading edge).
- * - Fast whip-in (45ms) followed by tail peel-away + smooth fade (155ms).
+ * Big bright swept crescent slash arc with crisp white core + soft warm-gold outer glow.
  */
 export function slashArc(scene, x, y, dir, arc) {
   const g = scene.add.graphics().setDepth(13);
-  const rx = arc.rx || arc.r || 78;
-  const ry = arc.ry || arc.r || 78;
-  const w = arc.width || 22;
-  const glowCol = arc.glow ?? 0xffc648;
+  const rx = (arc.rx || arc.r || 85) * 1.18; // ~18% bigger & bolder!
+  const ry = (arc.ry || arc.r || 85) * 1.18;
+  const w = (arc.width || 24) * 1.12;
+  const glowCol = arc.glow ?? 0xffb830;
   const midCol = arc.mid ?? 0xffe88c;
-  const coreCol = arc.color ?? 0xfffef4;
+  const coreCol = arc.color ?? 0xffffff;
   const tilt = (arc.tilt || 0) * DEG * dir;
   const state = { head: 0, tail: 0, fade: 1, grow: 1 };
 
@@ -34,33 +28,31 @@ export function slashArc(scene, x, y, dir, arc) {
 
     const sx = rx * state.grow;
     const sy = ry * state.grow;
-    const layers = arc.double ? [[sx, sy, w], [sx * 0.78, sy * 0.78, w * 0.65]] : [[sx, sy, w]];
+    const layers = arc.double ? [[sx, sy, w], [sx * 0.78, sy * 0.78, w * 0.68]] : [[sx, sy, w]];
     for (const [lrx, lry, lw] of layers) {
-      // 1. Warm gold outer glow
-      sweptCrescent(g, x, y, dir, lrx, lry, a0, a1, lw * 1.75, tilt, glowCol, 0.34 * state.fade);
-      // 2. Bright warm-gold blade body
-      sweptCrescent(g, x, y, dir, lrx, lry, a0, a1, lw * 1.05, tilt, midCol, 0.84 * state.fade);
-      // 3. Crisp white-cream leading edge
-      sweptCrescent(g, x, y, dir, lrx, lry, a0 + (a1 - a0) * 0.14, a1, lw * 0.56, tilt, coreCol, 0.98 * state.fade);
+      // Soft luminous outer aura
+      sweptCrescent(g, x, y, dir, lrx, lry, a0, a1, lw * 2.0, tilt, glowCol, 0.30 * state.fade);
+      // Warm gold mid blade
+      sweptCrescent(g, x, y, dir, lrx, lry, a0, a1, lw * 1.12, tilt, midCol, 0.86 * state.fade);
+      // Bright razor white core
+      sweptCrescent(g, x, y, dir, lrx, lry, a0 + (a1 - a0) * 0.12, a1, lw * 0.60, tilt, coreCol, 0.99 * state.fade);
     }
   };
 
-  // Phase 1: fast whip-in of the leading edge
   scene.tweens.add({
     targets: state,
     head: 1,
-    tail: 0.12,
-    duration: 48,
+    tail: 0.10,
+    duration: 46,
     ease: 'Cubic.easeOut',
     onUpdate: draw,
     onComplete: () => {
-      // Phase 2: tail peels forward as the crescent expands slightly & fades out
       scene.tweens.add({
         targets: state,
         tail: 0.88,
         fade: 0,
-        grow: 1.07,
-        duration: arc.double ? 185 : 150,
+        grow: 1.09,
+        duration: arc.double ? 195 : 155,
         ease: 'Quad.easeOut',
         onUpdate: draw,
         onComplete: () => g.destroy(),
@@ -70,7 +62,6 @@ export function slashArc(scene, x, y, dir, arc) {
   draw();
 }
 
-// Tapered elliptical crescent: razor-sharp at both tips, widest near the leading belly.
 function sweptCrescent(g, cx, cy, dir, rx, ry, fromDeg, toDeg, width, tiltRad, color, alpha) {
   if (alpha <= 0.01) return;
   const steps = 22;
@@ -82,18 +73,14 @@ function sweptCrescent(g, cx, cy, dir, rx, ry, fromDeg, toDeg, width, tiltRad, c
   for (let i = 0; i <= steps; i += 1) {
     const u = i / steps;
     const a = (fromDeg + (toDeg - fromDeg) * u) * DEG;
-    // Asymmetric blade profile: smooth taper from tail, full belly at u~0.72, razor tip at u=1
-    const bell = Math.pow(Math.sin(u * Math.PI), 0.72) * (0.45 + 0.55 * u);
+    const bell = Math.pow(Math.sin(u * Math.PI), 0.7) * (0.45 + 0.55 * u);
     const thick = width * bell;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
-    // Outer ellipse point in local facing space
     const ox0 = ca * rx * dir;
     const oy0 = sa * ry;
-    // Inner point pulled inward along radial normal
     const ix0 = ca * Math.max(4, rx - thick) * dir;
     const iy0 = sa * Math.max(4, ry - thick * (ry / Math.max(rx, 1) * 0.7 + 0.3));
-    // Apply optional tilt
     outer.push({ x: cx + ox0 * ct - oy0 * st, y: cy + ox0 * st + oy0 * ct });
     inner.push({ x: cx + ix0 * ct - iy0 * st, y: cy + ix0 * st + iy0 * ct });
   }
@@ -106,22 +93,37 @@ function sweptCrescent(g, cx, cy, dir, rx, ry, fromDeg, toDeg, width, tiltRad, c
   g.fillPath();
 }
 
-/**
- * Directional Dead Cells hit sparks: sharp warm white-gold streaks shooting
- * along the knockback vector, plus a tiny crisp 2-frame impact cross.
- */
+/** Tasteful crisp speed lines on the strongest hits & dashes (no clutter). */
+export function speedLines(scene, x, y, dir, count = 6, color = 0xfff3c4) {
+  for (let i = 0; i < count; i += 1) {
+    const oy = (i - (count - 1) / 2) * 15 + (Math.random() - 0.5) * 6;
+    const len = 52 + Math.random() * 58;
+    const line = scene.add.rectangle(x - dir * (10 + Math.random() * 24), y + oy, len, 2.6, color, 0.85).setDepth(14);
+    scene.tweens.add({
+      targets: line,
+      x: line.x + dir * (95 + Math.random() * 65),
+      scaleX: 0.25,
+      alpha: 0,
+      duration: 135 + Math.random() * 45,
+      ease: 'Cubic.easeOut',
+      onComplete: () => line.destroy(),
+    });
+  }
+}
+
+/** Directional Dead Cells hit sparks. */
 export function hitSpark(scene, x, y, dir, heavy = false, angleDeg = -8) {
   const g = scene.add.graphics().setDepth(14);
   const baseAng = (dir >= 0 ? angleDeg : 180 - angleDeg) * DEG;
-  const count = heavy ? 8 : 5;
+  const count = heavy ? 9 : 5;
   const sparks = [];
   for (let i = 0; i < count; i += 1) {
-    const spread = ((i / Math.max(1, count - 1)) - 0.5) * (heavy ? 1.15 : 0.85) + (Math.random() - 0.5) * 0.2;
+    const spread = ((i / Math.max(1, count - 1)) - 0.5) * (heavy ? 1.2 : 0.85) + (Math.random() - 0.5) * 0.2;
     sparks.push({
       ang: baseAng + spread,
-      speed: (heavy ? 52 : 36) + Math.random() * (heavy ? 36 : 22),
-      len: (heavy ? 24 : 16) + Math.random() * 10,
-      w: heavy ? 3.2 : 2.3,
+      speed: (heavy ? 58 : 38) + Math.random() * (heavy ? 40 : 22),
+      len: (heavy ? 26 : 16) + Math.random() * 11,
+      w: heavy ? 3.4 : 2.3,
       gold: i % 2 === 1,
     });
   }
@@ -130,17 +132,15 @@ export function hitSpark(scene, x, y, dir, heavy = false, angleDeg = -8) {
     g.clear();
     const t = state.t;
     const a = Math.max(0, 1 - t);
-    // Tiny crisp 2-frame impact cross (fades fast in first 35% of life)
     if (t < 0.35) {
       const ca = (1 - t / 0.35);
-      const cr = (heavy ? 18 : 12) * (0.6 + t);
-      g.lineStyle(heavy ? 3.5 : 2.5, 0xfffef4, 0.95 * ca);
+      const cr = (heavy ? 20 : 12) * (0.6 + t);
+      g.lineStyle(heavy ? 3.6 : 2.5, 0xffffff, 0.96 * ca);
       g.lineBetween(x - cr, y, x + cr, y);
       g.lineBetween(x, y - cr * 0.75, x, y + cr * 0.75);
-      g.fillStyle(0xffe788, 0.85 * ca);
-      g.fillCircle(x, y, (heavy ? 6 : 4) * ca);
+      g.fillStyle(0xffe788, 0.88 * ca);
+      g.fillCircle(x, y, (heavy ? 6.5 : 4) * ca);
     }
-    // Directional flying spark streaks
     for (const sp of sparks) {
       const dist = sp.speed * (1 - Math.pow(1 - t, 2.2));
       const curLen = sp.len * (1 - t * 0.78);
@@ -148,14 +148,14 @@ export function hitSpark(scene, x, y, dir, heavy = false, angleDeg = -8) {
       const y0 = y + Math.sin(sp.ang) * dist;
       const x1 = x0 + Math.cos(sp.ang) * curLen;
       const y1 = y0 + Math.sin(sp.ang) * curLen;
-      g.lineStyle(sp.w * (1 - t * 0.5), sp.gold ? 0xffd25a : 0xfffef4, a);
+      g.lineStyle(sp.w * (1 - t * 0.5), sp.gold ? 0xffd25a : 0xffffff, a);
       g.lineBetween(x0, y0, x1, y1);
     }
   };
   scene.tweens.add({
     targets: state,
     t: 1,
-    duration: heavy ? 220 : 160,
+    duration: heavy ? 230 : 165,
     ease: 'Quad.easeOut',
     onUpdate: draw,
     onComplete: () => g.destroy(),
@@ -163,7 +163,103 @@ export function hitSpark(scene, x, y, dir, heavy = false, angleDeg = -8) {
   draw();
 }
 
-/** A see-through copy of a sprite that fades away (subtle motion trail on fast moves). */
+/**
+ * Mega Pounce Claw signature finisher burst:
+ * 3 GIANT diagonal claw-mark slashes across the enemy + radial burst + warm flash!
+ */
+export function megaClawFx(scene, x, y, dir, full = true) {
+  const g = scene.add.graphics().setDepth(35);
+  const slashCount = full ? 3 : 2;
+  const len = full ? 155 : 108;
+  const state = { t: 0, fade: 1 };
+
+  const draw = () => {
+    g.clear();
+    const u = state.t;
+    const a = state.fade;
+    if (a <= 0.01) return;
+    // 3 parallel giant diagonal claw-mark slashes ripping across the target
+    for (let i = 0; i < slashCount; i += 1) {
+      const off = (i - (slashCount - 1) / 2) * (full ? 24 : 20);
+      const ang = (dir >= 0 ? -34 : 214) * DEG;
+      const nx = -Math.sin(ang);
+      const ny = Math.cos(ang);
+      const cx = x + nx * off;
+      const cy = y + ny * off;
+      const half = (len * 0.5) * u;
+      const dx = Math.cos(ang) * half;
+      const dy = Math.sin(ang) * half;
+      const w = (full ? 11 : 8) * (1 - (1 - a) * 0.5);
+      // Outer golden glow
+      g.fillStyle(0xffb830, 0.42 * a);
+      g.fillTriangle(cx - dx, cy - dy, cx + nx * w * 1.4, cy + ny * w * 1.4, cx + dx, cy + dy);
+      g.fillTriangle(cx - dx, cy - dy, cx - nx * w * 1.4, cy - ny * w * 1.4, cx + dx, cy + dy);
+      // Razor bright white-gold core
+      g.fillStyle(0xfffef6, 0.98 * a);
+      g.fillTriangle(cx - dx, cy - dy, cx + nx * w * 0.65, cy + ny * w * 0.65, cx + dx, cy + dy);
+      g.fillTriangle(cx - dx, cy - dy, cx - nx * w * 0.65, cy - ny * w * 0.65, cx + dx, cy + dy);
+    }
+  };
+
+  scene.tweens.add({
+    targets: state,
+    t: 1,
+    duration: 55,
+    ease: 'Cubic.easeOut',
+    onUpdate: draw,
+    onComplete: () => {
+      scene.tweens.add({
+        targets: state,
+        fade: 0,
+        duration: full ? 340 : 240,
+        ease: 'Quad.easeIn',
+        onUpdate: draw,
+        onComplete: () => g.destroy(),
+      });
+    },
+  });
+  draw();
+
+  // Radial shockwave burst ring
+  const ring = scene.add.circle(x, y, full ? 26 : 18, 0xfff5cc, 0.35).setDepth(34);
+  ring.setStrokeStyle(full ? 6 : 4, 0xffe482, 0.98);
+  scene.tweens.add({
+    targets: ring,
+    scale: full ? 4.8 : 3.2,
+    alpha: 0,
+    duration: full ? 320 : 240,
+    ease: 'Cubic.easeOut',
+    onComplete: () => ring.destroy(),
+  });
+
+  // Radial starburst rays
+  const rays = full ? 14 : 8;
+  for (let i = 0; i < rays; i += 1) {
+    const a = (i / rays) * Math.PI * 2;
+    const r0 = 16;
+    const r1 = (full ? 125 : 78) + Math.random() * 28;
+    const ray = scene.add.rectangle(x + Math.cos(a) * r0, y + Math.sin(a) * r0, full ? 42 : 28, 3.2, i % 2 ? 0xffd25a : 0xffffff, 0.95)
+      .setRotation(a).setDepth(34);
+    scene.tweens.add({
+      targets: ray,
+      x: x + Math.cos(a) * r1,
+      y: y + Math.sin(a) * r1,
+      scaleX: 0.15,
+      alpha: 0,
+      duration: full ? 280 : 210,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ray.destroy(),
+    });
+  }
+
+  // Crisp warm screen flash + speed lines
+  if (full) {
+    scene.cameras.main.flash(115, 255, 246, 210, false);
+    speedLines(scene, x, y, dir, 8, 0xfff8d6);
+  }
+}
+
+/** A see-through copy of a sprite that fades away. */
 export function afterimage(scene, view, tint = 0xbfe8ff, alpha = 0.38, life = 140) {
   if (view && view.ghost) return view.ghost(tint, alpha, life);
   const img = scene.add.image(view.x, view.y, view.texture.key, view.frame.name);
@@ -183,7 +279,7 @@ export function afterimage(scene, view, tint = 0xbfe8ff, alpha = 0.38, life = 14
   });
 }
 
-/** Small dust puffs at the feet on lunges & landings. dir pushes them backwards. */
+/** Small dust puffs at the feet on lunges & landings. */
 export function dust(scene, x, y, dir = 0, count = 4, color = 0xe8d9be) {
   for (let i = 0; i < count; i += 1) {
     const c = scene.add.circle(x + (Math.random() - 0.5) * 14, y - 4, 3 + Math.random() * 3.5, color, 0.78);
@@ -201,54 +297,84 @@ export function dust(scene, x, y, dir = 0, count = 4, color = 0xe8d9be) {
   }
 }
 
-/** The glow ring while the swipe is held for a launcher. */
+/**
+ * 3-stage Power Charge Aura around Paddy during Swipe Hold:
+ * pulsing warm glow that grows each stage + inward-drawn sparkles + stage-up pop!
+ */
 export class ChargeRing {
   constructor(scene) {
     this.scene = scene;
-    this.g = scene.add.graphics().setDepth(11);
-    this.full = false;
+    this.g = scene.add.graphics().setDepth(9.5);
+    this.lastStage = 0;
     this.pulse = 0;
+    this.sparkT = 0;
   }
 
-  draw(x, y, amount, dt) {
+  draw(x, y, amount, dt, stage = 0) {
     const g = this.g;
     g.clear();
     if (amount <= 0) return;
-    this.pulse += dt * 14;
-    const full = amount >= 1;
-    if (full && !this.full) {
-      this.full = true;
-      this.flash(x, y);
+    this.pulse += dt * (10 + stage * 5);
+    if (stage > this.lastStage) {
+      this.lastStage = stage;
+      this.flash(x, y, stage);
     }
-    if (!full) this.full = false;
-    const r = 34 + (full ? Math.sin(this.pulse) * 3 : 0);
-    g.lineStyle(3, 0xffffff, 0.25);
-    g.strokeCircle(x, y, r);
-    g.lineStyle(4, full ? 0xb8ffc8 : 0xffffff, full ? 0.95 : 0.8);
-    g.beginPath();
-    g.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, amount));
-    g.strokePath();
+    const baseR = 26 + stage * 12 + Math.sin(this.pulse) * (2.5 + stage * 1.5);
+    const cols = [0xfff2c6, 0xffe07a, 0xffc83b, 0xfff8d8];
+    const col = cols[Math.min(3, stage)];
+
+    // Soft pulsing warm aura behind Paddy
+    g.fillStyle(col, 0.14 + stage * 0.08 + Math.sin(this.pulse) * 0.04);
+    g.fillCircle(x, y, baseR * 1.25);
+    g.lineStyle(2.5 + stage * 1.2, col, 0.45 + stage * 0.18);
+    g.strokeCircle(x, y, baseR);
+
+    // Subtle ground energy ring
+    g.lineStyle(2 + stage * 0.8, 0xfffef0, 0.55 + stage * 0.12);
+    g.strokeEllipse(x, y + 28, baseR * 1.85, baseR * 0.42);
+
+    // Inward-drawn sparkles!
+    this.sparkT -= dt * 1000;
+    if (this.sparkT <= 0 && stage >= 1) {
+      this.sparkT = stage >= 3 ? 42 : (stage === 2 ? 70 : 105);
+      const a = Math.random() * Math.PI * 2;
+      const dist = 54 + stage * 16 + Math.random() * 20;
+      const sp = this.scene.add.star(x + Math.cos(a) * dist, y + Math.sin(a) * dist, 4, 2.5, 6 + stage * 1.4, stage >= 3 ? 0xffffff : 0xffe37e, 0.95).setDepth(12);
+      this.scene.tweens.add({
+        targets: sp,
+        x: x + (Math.random() - 0.5) * 14,
+        y: y + (Math.random() - 0.5) * 14,
+        angle: 180,
+        scale: 0.2,
+        alpha: 0,
+        duration: 240,
+        ease: 'Cubic.easeIn',
+        onComplete: () => sp.destroy(),
+      });
+    }
   }
 
-  flash(x, y) {
-    const c = this.scene.add.circle(x, y, 20, 0xb8ffc8, 0.6).setDepth(11);
+  flash(x, y, stage = 1) {
+    const col = stage >= 3 ? 0xfff7c2 : (stage === 2 ? 0xffd75e : 0xb8ffc8);
+    const ring = this.scene.add.circle(x, y, 20 + stage * 4, col, 0.35).setDepth(11);
+    ring.setStrokeStyle(3 + stage, 0xffffff, 0.95);
     this.scene.tweens.add({
-      targets: c,
-      scale: 2.6,
+      targets: ring,
+      scale: 2.2 + stage * 0.4,
       alpha: 0,
-      duration: 220,
-      ease: 'Quad.easeOut',
-      onComplete: () => c.destroy(),
+      duration: 230,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy(),
     });
   }
 
   clear() {
     this.g.clear();
-    this.full = false;
+    this.lastStage = 0;
+    this.sparkT = 0;
   }
 }
 
-/** The "on the beat" cue: a thin ring that pops and fades. Gold for a pause branch. */
 export function niceFlash(scene, x, y, branch = false) {
   const g = scene.add.graphics().setDepth(12);
   const state = { t: 0 };
@@ -262,7 +388,6 @@ export function niceFlash(scene, x, y, branch = false) {
   draw();
 }
 
-/** Ground-impact dust shockwave (expanding ring + outward dust puffs) for Spin Slam. */
 export function shockwave(scene, x, y) {
   const ring = scene.add.ellipse(x, y - 4, 34, 12, 0xffffff, 0).setDepth(32);
   ring.setStrokeStyle(5, 0xfff4cc, 0.98);
@@ -294,7 +419,6 @@ export function shockwave(scene, x, y) {
   }
 }
 
-/** Family-friendly defeat: cheerful cartoon puff + big bright spinning stars. */
 export function starPoof(scene, x, y) {
   const puff = scene.add.circle(x, y, 22, 0xffffff, 0.95).setDepth(34);
   puff.setStrokeStyle(2, 0xffe49c, 0.8);

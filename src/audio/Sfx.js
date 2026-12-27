@@ -155,3 +155,31 @@ export function tick(branch = false) {
   o.stop(t0 + 0.06);
   Sfx.tickCount = (Sfx.tickCount || 0) + 1;
 }
+
+/** Tiny pitch-rising charge cue as Paddy powers up (stages 1, 2, 3). */
+export function chargeTick(stage = 1) {
+  if (!unlocked) return;
+  const c = ctx();
+  if (!c || c.state !== 'running') return;
+  const t0 = c.currentTime;
+  const freqs = [360, 520, 740];
+  const f = freqs[Math.max(0, Math.min(2, stage - 1))];
+  const osc = c.createOscillator();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(f * 0.85, t0);
+  osc.frequency.exponentialRampToValueAtTime(f * 1.18, t0 + 0.11);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(0.24, t0 + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
+  osc.connect(g);
+  g.connect(master);
+  osc.start(t0);
+  osc.stop(t0 + 0.16);
+}
+
+/** Big dramatic impact boom for Mega Pounce Claw. */
+export function megaBoom() {
+  thump(true);
+  chime();
+}

@@ -82,6 +82,7 @@ export class Enemy {
     this.facing = -1; // faces left toward Paddy by default
     this.airborne = false;
     this.slammed = false;
+    this.spinKO = false;
     this.state = 'idle'; // idle | windup | attack | recover | hurt | air | ko | gone
     this.stateTime = 0;
     this.animTime = 0;
@@ -161,7 +162,8 @@ export class Enemy {
     this.stateTime = 0;
 
     // Damage
-    const dmg = move.heavy ? 2 : 1;
+    const dmg = move.mega === 'full' ? 99 : (move.mega === 'partial' ? 3 : (move.heavy ? 2 : 1));
+    if (move.mega) this.spinKO = true;
     this.hp = Math.max(0, this.hp - dmg);
     if (this.hp <= 0) this.defeated = true;
 
@@ -228,6 +230,7 @@ export class Enemy {
     }
 
     if (this.airborne) {
+      if (this.spinKO) this.sprite.angle += (this.vx >= 0 ? 1 : -1) * 860 * dt;
       this.vy += GRAVITY * dt;
       this.vx *= Math.pow(AIR_DRAG, dt);
       this.x += this.vx * dt;

@@ -295,6 +295,23 @@ const VCOMBO = {
       tex: 'paddyComboAir', prefix: 'ca',
       cuts: [[22, 1], [45, 2], [72, 4], [105, 5], [155, 6], [99999, 7]],
     },
+    tailflip: {
+      tex: 'paddyTailFlip', prefix: 'ct',
+      cuts: [[25, 0], [50, 1], [78, 2], [108, 3], [140, 4], [175, 5], [210, 6], [99999, 7]],
+    },
+    zoomies: {
+      tex: 'paddyZoomies', prefix: 'cz',
+      // 0-1 coil -> 2 bullet dash fwd -> 3 skid -> 4 turn -> 6 reverse dash -> 2/5 dash-jab fwd -> 7 crouch
+      cuts: [[45, 0], [105, 2], [138, 3], [165, 4], [245, 6], [280, 2], [355, 5], [99999, 7]],
+    },
+    megaClaw: {
+      tex: 'paddyPowerStrike', prefix: 'cm',
+      cuts: [[35, 0], [65, 1], [95, 2], [130, 3], [165, 4], [235, 5], [340, 6], [99999, 7]],
+    },
+    megaClawPartial: {
+      tex: 'paddyPowerStrike', prefix: 'cm',
+      cuts: [[40, 0], [72, 1], [105, 2], [135, 3], [180, 4], [240, 5], [310, 6], [99999, 7]],
+    },
   },
 };
 
@@ -604,6 +621,34 @@ export class Animator {
       }
       this.vc[mkey] = { ...made[spec.tex], cuts: spec.cuts, tex: spec.tex };
     }
+    // Power Charge butt-wiggle loop sheet (8 frames)
+    this.vcCharge = null;
+    if (scene.textures.exists('paddyPowerCharge')) {
+      const tex = scene.textures.get('paddyPowerCharge');
+      for (let i = 0; i < VCOMBO.frames; i++) {
+        if (!tex.has('cc' + i)) tex.add('cc' + i, 0, i * VCOMBO.cellW, 0, VCOMBO.cellW, VCOMBO.cellH);
+      }
+      const img = scene.add.image(0, 0, 'paddyPowerCharge', 'cc0');
+      img.setOrigin(VCOMBO.footX / VCOMBO.cellW, VCOMBO.footY / VCOMBO.cellH);
+      img.setDepth(10.45);
+      img.setVisible(false);
+      this.vcCharge = { img, prefix: 'cc', idx: -1 };
+      made.paddyPowerCharge = this.vcCharge;
+    }
+    // Startled-cat Back-Spring dodge sheet (8 frames)
+    this.vcBack = null;
+    if (scene.textures.exists('paddyBackspring')) {
+      const tex = scene.textures.get('paddyBackspring');
+      for (let i = 0; i < VCOMBO.frames; i++) {
+        if (!tex.has('cb' + i)) tex.add('cb' + i, 0, i * VCOMBO.cellW, 0, VCOMBO.cellW, VCOMBO.cellH);
+      }
+      const img = scene.add.image(0, 0, 'paddyBackspring', 'cb0');
+      img.setOrigin(VCOMBO.footX / VCOMBO.cellW, VCOMBO.footY / VCOMBO.cellH);
+      img.setDepth(10.45);
+      img.setVisible(false);
+      this.vcBack = { img, prefix: 'cb', idx: -1 };
+      made.paddyBackspring = this.vcBack;
+    }
     this.vcImgs = Object.values(made);
     this.vcOn = false;
   }
@@ -611,6 +656,50 @@ export class Animator {
   _vcombo(dt, st, mode) {
     if (!this.vcImgs || !this.vcImgs.length) return false;
     const c = st.combat;
+    const rig = this.rig;
+
+    // 1. Startled-cat Back-Spring dodge sheet
+    if (mode === 'roll' && st.dodge && st.dodge.kind === 'backspring' && this.vcBack) {
+      for (const o of this.vcImgs) if (o.img !== this.vcBack.img) o.img.setVisible(false);
+      const u = Math.min(0.999, st.dodge.progress);
+      const idx = Math.floor(u * VCOMBO.frames);
+      if (idx !== this.vcBack.idx) { this.vcBack.img.setFrame('cb' + idx); this.vcBack.idx = idx; }
+      this.vcBack.img.setVisible(true).setAlpha(1).setRotation(0).setPosition(st.x, st.y).setScale(rig.root.scaleX, rig.root.scaleY);
+      rig.ghostSource = this.vcBack.img;
+      rig.root.setAlpha(0);
+      if (this.vg) this.vg.setAlpha(0);
+      if (this.vj) this.vj.setVisible(false);
+      if (this.vs) this.vs.setVisible(false);
+      this._vaHide();
+      this.vcOn = true;
+      return true;
+    }
+
+    // 2. Power Charge butt-wiggle & fur-puff loop sheet
+    if (c.state === 'charge' && this.vcCharge) {
+      for (const o of this.vcImgs) if (o.img !== this.vcCharge.img) o.img.setVisible(false);
+      const stage = c.chargeStage || 0;
+      // Frames 0-3 early wiggle, looping 2-7 as fur puffs up at higher stages!
+      const fps = 10 + stage * 4;
+      // Drop frame 6 (index 5, less bristled tail) from the loop
+      const seq = stage >= 2 ? [4, 6, 7, 6] : (stage >= 1 ? [2, 3, 4, 3] : [0, 1, 2, 1]);
+      const idx = seq[Math.floor((c.chargeTime / 1000) * fps) % seq.length];
+      if (idx !== this.vcCharge.idx) { this.vcCharge.img.setFrame('cc' + idx); this.vcCharge.idx = idx; }
+      const wig = Math.sin((c.chargeTime || 0) * (0.02 + stage * 0.008));
+      const sxMul = 1 + wig * (0.025 + stage * 0.015);
+      const syMul = 1 - wig * (0.025 + stage * 0.015);
+      this.vcCharge.img.setVisible(true).setAlpha(1).setRotation(0).setPosition(st.x, st.y)
+        .setScale(rig.root.scaleX * sxMul, rig.root.scaleY * syMul);
+      rig.ghostSource = this.vcCharge.img;
+      rig.root.setAlpha(0);
+      if (this.vg) this.vg.setAlpha(0);
+      if (this.vj) this.vj.setVisible(false);
+      if (this.vs) this.vs.setVisible(false);
+      this._vaHide();
+      this.vcOn = true;
+      return true;
+    }
+
     const entry = mode.startsWith('act:') && c.state === 'hit' ? this.vc[c.key] : null;
     if (!entry) {
       if (this.vcOn) {
@@ -626,12 +715,12 @@ export class Animator {
     let idx = entry.cuts[entry.cuts.length - 1][1];
     for (const [end, f] of entry.cuts) { if (t < end) { idx = f; break; } }
     if (idx !== entry.idx) { entry.img.setFrame(entry.prefix + idx); entry.idx = idx; }
-    const rig = this.rig;
     entry.img.setVisible(true);
     entry.img.setAlpha(1);
     entry.img.setRotation(0);
     entry.img.setPosition(st.x, st.y);
-    entry.img.setScale(rig.root.scaleX, rig.root.scaleY);
+    const flipZoom = 1; // zoomies frame 6 is already drawn facing backwards!
+    entry.img.setScale(rig.root.scaleX * flipZoom, rig.root.scaleY);
     rig.ghostSource = entry.img;
     rig.root.setAlpha(0);
     if (this.vg) this.vg.setAlpha(0);

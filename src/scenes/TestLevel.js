@@ -3,8 +3,8 @@ import { PracticeTarget, overlaps } from '../targets/PracticeTarget.js';
 import { Enemy } from '../enemies/Enemy.js';
 import { Paddy } from '../player/Paddy.js';
 import { InputState, hookKeyboard, mountTouchControls, gaitFromStick } from '../input/TouchControls.js';
-import { Sfx, thump, chime } from '../audio/Sfx.js';
-import { hitSpark, dust, dodgeFlash } from '../fx/HitFx.js';
+import { Sfx, thump, chime , megaBoom } from '../audio/Sfx.js';
+import { hitSpark, dust, dodgeFlash , megaClawFx } from '../fx/HitFx.js';
 import { StyleMeter } from '../ui/StyleMeter.js';
 
 export class TestLevel extends Phaser.Scene {
@@ -84,6 +84,7 @@ export class TestLevel extends Phaser.Scene {
     this.camVel = 0;
     this._camKickX = 0;
     this._camKickY = 0;
+    this._chargeZoom = 1;
     this.camX = Phaser.Math.Clamp(s.x - GAME.width / 2, 0, WORLD.width - GAME.width);
     this.camAim = s.x - GAME.width / 2;
     cam.setScroll(this.camX, 0);
@@ -120,8 +121,21 @@ export class TestLevel extends Phaser.Scene {
     this._camKickY = (this._camKickY || 0) * kDecay;
     if (Math.abs(this._camKickX) < 0.08) this._camKickX = 0;
     if (Math.abs(this._camKickY) < 0.08) this._camKickY = 0;
-    if (cam.zoom !== 1) cam.setScroll(this.camX + this._camKickX, s.y - 50 - GAME.height / 2 + this._camKickY);
-    else cam.setScroll(this.camX + this._camKickX, this._camKickY);
+    // Subtle camera zoom-in while Paddy powers up his charged swipe (1.0 -> 1.07)
+    const cState = this.paddy.combat;
+    const wantZoom = (cState.state === 'charge' && cState.chargeStage >= 1) ? (1 + cState.chargeStage * 0.025) : 1;
+    this._chargeZoom = (this._chargeZoom || 1) + (wantZoom - (this._chargeZoom || 1)) * (1 - Math.exp(-dt * 8));
+    if (Math.abs(this._chargeZoom - 1) > 0.001) {
+      cam.setZoom(this._chargeZoom);
+      cam.setScroll(this.camX + this._camKickX, this._camKickY);
+    } else if (cam.zoom !== 1 && cam.zoom < 1.15) {
+      cam.setZoom(1);
+      cam.setScroll(this.camX + this._camKickX, this._camKickY);
+    } else if (cam.zoom !== 1) {
+      cam.setScroll(this.camX + this._camKickX, s.y - 50 - GAME.height / 2 + this._camKickY);
+    } else {
+      cam.setScroll(this.camX + this._camKickX, this._camKickY);
+    }
   }
 
   _drawBackdrop() {
@@ -295,12 +309,13 @@ export class TestLevel extends Phaser.Scene {
       const y = (Math.max(hb.y, tb.y) + Math.min(hb.y + hb.h, tb.y + tb.h)) / 2;
       const kn = res.airborne ? (move.airKnock || move.knock) : move.knock;
       const sparkAng = kn && kn.y < -300 ? -38 : (kn && kn.y > 300 ? 55 : -10);
+      if (move.mega) megaClawFx(this, x, y, dir, move.mega === 'full');
       hitSpark(this, x, y, dir, !!move.heavy, sparkAng);
       const pts = move.style * (combat.nice ? COMBO.niceStyleBonus : 1);
       this.meter.addHit(this.clock, combat.key, pts, res.airborne);
     }
     if (!hitNow.length) return;
-    thump(!!move.heavy);
+    if (move.mega) megaBoom(); else thump(!!move.heavy);
     const rank = this.meter.rank();
     if (rank > this._lastRank) chime();
     this._lastRank = rank;
@@ -337,6 +352,8 @@ export class TestLevel extends Phaser.Scene {
         }
       } else if (!e.attackHit) {
         e.attackHit = true;
+        // Fair risk: getting caught while charging interrupts the charge!
+        if (this.paddy.combat.state === 'charge') this.paddy.combat.cancel(this.clock);
         // Gentle family-friendly knockback nudge if caught without rolling
         s.body.setVelocityX(e.facing * 240);
         s.body.setVelocityY(-180);
