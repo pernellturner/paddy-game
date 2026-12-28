@@ -124,7 +124,7 @@ export class Combat {
     }
 
     // A sprint Swipe that turns out to be a HOLD becomes the normal charge instead of a lunge.
-    if (this.state === 'hit' && this.key === 'lunge_slam' && this.lungeHoldWatch && input.attackHeld
+    if (this.state === 'hit' && this.move && this.move.lungeSlam && this.lungeHoldWatch && input.attackHeld
       && this.holdFrom !== null && now - this.holdFrom >= 170 && onFloor) {
       this.clear();
       this.state = 'charge';
@@ -195,8 +195,12 @@ export class Combat {
       const afterDodge = now <= (this.p.lungeRollUntil || -99999);
       const vx = this.p.sprite.body.velocity.x;
       const sprinting = Math.abs(vx) >= DODGE.sprintSpeed && key === COMBO.groundStart && timing === 'start';
-      if (isTap && (afterDodge || sprinting)) {
-        key = 'lunge_slam';
+      const chainedFromStinger = timing === 'chain' && this.key === 'dmc_stinger';
+      if (isTap && (afterDodge || sprinting || chainedFromStinger)) {
+        // Back-spring counter, or the second Swipe chained out of Stinger -> Trickster Vault-Cleave.
+        // Sprint or forward roll -> Stinger Dash-Slam.
+        const backCounter = afterDodge && this.p.lungeDodgeKind === 'backspring';
+        key = (backCounter || chainedFromStinger) ? 'dmc_trickster' : 'dmc_stinger';
         this.p.lungeRollUntil = -99999;
         nice = false;
       }
@@ -243,6 +247,14 @@ export class Combat {
       this.skidFrom = null;
       dust(this.scene, this.p.sprite.x, this.p.sprite.y, -this.p.facing, 5);
     }
+    if (this.move.dmc) {
+      this.dashFxDone = false;
+      if (this.move.dmc === 'trickster') {
+        // blue launch glint at his feet
+        const g = this.scene.add.ellipse(this.p.sprite.x, this.p.sprite.y - 3, 70, 16, 0x9fdcff, 0.55).setDepth(9.5);
+        this.scene.tweens.add({ targets: g, scaleX: 1.8, scaleY: 1.6, alpha: 0, duration: 260, onComplete: () => g.destroy() });
+      }
+    }
     this.p.onAttackStart();
   }
 
@@ -268,6 +280,10 @@ export class Combat {
       // Skid dust when Mega Pounce Claw enters its cool stop pose!
       if (this.move.mega && this.phase === 'recover' && prev && prev.phase === 'strike') {
         dust(this.scene, this.p.sprite.x, this.p.sprite.y, -this.p.facing, 8);
+      }
+      if (this.move.dmc && !this.dashFxDone && this.elapsed >= 45) {
+        this.dashFxDone = true;
+        speedLines(this.scene, this.p.sprite.x - this.p.facing * 20, this.p.sprite.y - 36, this.p.facing, 7, 0xffe08a);
       }
       if (this.move.lungeSlam && this.phase === 'recover' && prev && prev.phase === 'strike') {
         dust(this.scene, this.p.sprite.x, this.p.sprite.y, -this.p.facing, 6);
@@ -309,9 +325,9 @@ export class Combat {
     if (fastMove && this.phase !== 'recover') {
       this.ghostT -= ms;
       if (this.ghostT <= 0) {
-        this.ghostT = isMega ? 16 : (isZoom ? 22 : (isLunge ? 46 : (this.move.heavy ? 34 : 52)));
+        this.ghostT = isMega ? 16 : (isZoom ? 22 : (this.move.dmc ? 34 : (isLunge ? 46 : (this.move.heavy ? 34 : 52))));
         const tint = isMega ? 0xffd75e : (isZoom ? 0xffeaa0 : 0xfff0c4);
-        afterimage(this.scene, this.p.rig || this.p.view, tint, isMega ? 0.55 : (isLunge ? 0.34 : 0.30), isMega ? 210 : (isLunge ? 170 : 125));
+        afterimage(this.scene, this.p.rig || this.p.view, this.move.dmc ? 0xffe2a0 : tint, isMega ? 0.55 : (this.move.dmc ? 0.40 : (isLunge ? 0.34 : 0.30)), isMega ? 210 : (this.move.dmc ? 200 : (isLunge ? 170 : 125)));
       }
     }
   }
@@ -327,26 +343,30 @@ export class Combat {
     const sm = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
     const entry = Math.max(0, this.entryVx || 0);
     let v;
-    if (t < 55) {
-      v = entry * (1 - 0.45 * sm(t / 55)) + 60;
-    } else if (t < 255) {
-      const u = (t - 55) / 200;
-      const top = 1180;
+    const dmc = !!this.move.dmc;
+    const tCoil = dmc ? 45 : 55;
+    const tSlam = dmc ? 245 : 255;
+    const tSkid = dmc ? 340 : 345;
+    if (t < tCoil) {
+      v = entry * (1 - 0.45 * sm(t / tCoil)) + 60;
+    } else if (t < tSlam) {
+      const u = (t - tCoil) / (tSlam - tCoil);
+      const top = dmc ? 1420 : 1180;
       const low = 560;
       // fast launch, easing off toward the slam
       v = top - (top - low) * (1 - Math.pow(1 - u, 1.6)) * 0.55;
       v = Math.max(v, entry);
-    } else if (t < 345) {
-      const u = (t - 255) / 90;
+    } else if (t < tSkid) {
+      const u = (t - tSlam) / (tSkid - tSlam);
       v = 560 - 230 * sm(u);
     } else {
       if (this.skidFrom === null) this.skidFrom = body.velocity.x * this.p.facing;
-      const u = (t - 345) / 220;
+      const u = (t - tSkid) / 220;
       v = this.skidFrom * (1 - sm(u)) + 40 * sm(u);
     }
     // Close in on an enemy ahead: ease the drive down so the downward cleave lands
     // ON him instead of sailing past before the paw comes down.
-    if (t >= 55 && t < 345 && !this.slamSlow) {
+    if (t >= tCoil && t < tSkid && !this.slamSlow) {
       const px = this.p.sprite.x;
       const f = this.p.facing;
       for (const e of this.p.scene.enemies || []) {
@@ -359,13 +379,14 @@ export class Combat {
         }
       }
     }
-    if (this.slamSlow) v *= 0.35; // connected: plant just past the hit instead of sailing away
+    // connected: keep gliding slightly through on the slide-through, then settle
+    if (this.slamSlow) v *= (this.move.dmc ? (t < 410 ? 0.62 : 0.4) : 0.35);
     body.setVelocityX(v * this.p.facing);
   }
 
   /** Called by the level when the Lunging Paw Slam connects. */
   onLungeHit() {
-    if (this.key === 'lunge_slam') this.slamSlow = true;
+    if (this.move && this.move.lungeSlam) this.slamSlow = true;
   }
 
   _onStrike() {

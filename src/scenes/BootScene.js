@@ -38,6 +38,9 @@ export class BootScene extends Phaser.Scene {
     this.load.image('paddyTailFlip', 'assets/paddy/venice-tailwhip-flip.png');
     this.load.image('paddyZoomies', 'assets/paddy/venice-zoomies-dash.png');
     this.load.image('paddyBackspring', 'assets/paddy/venice-backspring-dodge.png');
+    // 4K Venice DMC dash-attack sheets, sliced at 0.194 onto the same 480x330 cells
+    this.load.image('paddyDmcStinger', 'assets/paddy/venice-dmc-stinger.png');
+    this.load.image('paddyDmcTrickster', 'assets/paddy/venice-dmc-trickster.png');
     this.load.image('paddyLungeSlam', 'assets/paddy/venice-lunge-slam.png');
     // Family-friendly enemies (Grumpy Bulldog & Cheeky Possum)
     const enemyActs = ['idle', 'wind', 'atk', 'hurt', 'air', 'ko'];

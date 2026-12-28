@@ -320,6 +320,55 @@ export const MOVES = {
     hitStop: 45, shake: 0.004, shakeTime: 55, style: 12, pitch: 1.38, speedLines: true,
     windowOpen: 365, cancelAt: 400, next: 'swipe3',
   },
+  // DMC Stinger Dash-Slam - Swipe tap while sprinting, or during / right after a forward roll.
+  // Low coiled beat -> blazing horizontal rocket dash with the paw rearing back -> overhead pounce
+  // -> explosive downward slam -> slide-through -> stylish skid & look-back.
+  dmc_stinger: {
+    label: 'Stinger Dash-Slam',
+    lungeSlam: true,
+    dmc: 'stinger',
+    frames: [
+      G('k_jump_00', 45, 'windup', { sx: 1.12, sy: 0.86 }),
+      G('k_jump_00', 60, 'windup', { sx: 1.18, sy: 0.86 }),
+      G('k_jump_00', 65, 'windup', { sx: 1.02, sy: 1.04 }),
+      G('k_jump_00', 75, 'windup', { sx: 1.04, sy: 1.0 }),
+      G('k_jump_00', 95, 'strike', { sx: 1.14, sy: 0.88 }),
+      G('k_jump_00', 70, 'recover'),
+      G('k_jump_00', 70, 'recover'),
+      G('k_jump_00', 90, 'recover'),
+    ],
+    lunge: 256,
+    hitbox: { x: -120, y: -155, w: 300, h: 165 },
+    arc: { x: 60, y: -80, rx: 66, ry: 118, from: -108, to: 74, width: 36, color: 0xffffff, mid: 0xffe27a, glow: 0xffb020, double: true },
+    knock: { x: 600, y: -260 },
+    airKnock: { x: 440, y: -280 },
+    hitStop: 95, shake: 0.012, shakeTime: 150, style: 26, pitch: 0.8, heavy: true, speedLines: true,
+    windowOpen: 330, cancelAt: 372, next: 'dmc_trickster',
+  },
+  // DMC Trickster Vault-Cleave - second Swipe chained out of Stinger, or Swipe during / right after a back-spring.
+  // Blue-glint crouch -> flash dash -> upward dash-vault -> diving overhead slam -> golden glide -> skid.
+  dmc_trickster: {
+    label: 'Trickster Vault-Cleave',
+    lungeSlam: true,
+    dmc: 'trickster',
+    frames: [
+      G('k_jump_00', 45, 'windup', { sx: 1.1, sy: 0.88 }),
+      G('k_jump_00', 60, 'windup', { sx: 1.18, sy: 0.86 }),
+      G('k_jump_00', 70, 'windup', { sx: 0.96, sy: 1.1 }),
+      G('k_jump_00', 70, 'windup', { sx: 1.04, sy: 1.0 }),
+      G('k_jump_00', 95, 'strike', { sx: 1.16, sy: 0.86 }),
+      G('k_jump_00', 70, 'recover'),
+      G('k_jump_00', 70, 'recover'),
+      G('k_jump_00', 85, 'recover'),
+    ],
+    lunge: 240,
+    hitbox: { x: -120, y: -160, w: 300, h: 170 },
+    arc: { x: 62, y: -82, rx: 64, ry: 122, from: -112, to: 76, width: 36, color: 0xffffff, mid: 0xffe27a, glow: 0xffb020, double: true },
+    knock: { x: 520, y: -420 },
+    airKnock: { x: 380, y: -360 },
+    hitStop: 95, shake: 0.012, shakeTime: 150, style: 28, pitch: 0.9, heavy: true, speedLines: true,
+    windowOpen: 330, cancelAt: 372, next: 'swipe2',
+  },
   // Lunging Paw Slam - Swipe tap while sprinting, or during / right after a dodge.
   // Coiled crouch -> explosive forward lunge with the paw rearing high -> brief hang ->
   // heavy downward paw cleave -> momentum skid that cancels into Rising Rake, jump or dodge.

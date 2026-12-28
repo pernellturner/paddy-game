@@ -301,9 +301,11 @@ export class Paddy {
       if (isBackspring) {
         // Startled-cat back-spring: leap & backflip away while staying faced toward the enemy!
         dodge.start(time, onFloor, rawDir, 'backspring');
+        this.lungeDodgeKind = 'backspring';
       } else {
         this.setFacing(rawDir);
         dodge.start(time, onFloor, rawDir, 'roll');
+        this.lungeDodgeKind = 'roll';
       }
     }
     if (dodge.active) {
@@ -320,6 +322,7 @@ export class Paddy {
       this.rollExitUntil = time + DODGE.exitBlend;
     }
     if (dodge.active && !dodge.air) this.lungeRollUntil = time + DODGE.lungeWindow;
+    if (dodge.active && !dodge.air) this.lungeDodgeKind = dodge.kind;
     this.wasDodgeActive = dodge.active;
     this.wasDodgeGround = dodge.active && !dodge.air;
 
@@ -391,7 +394,7 @@ export class Paddy {
         vx = body.velocity.x + (target - body.velocity.x) * k * 0.55 + (vx - body.velocity.x) * k * 0.45;
       }
       body.setVelocityX(vx);
-      if (combat.active && combat.key === 'lunge_slam' && combat.state === 'hit' && onFloor) {
+      if (combat.active && combat.move && combat.move.lungeSlam && combat.state === 'hit' && onFloor) {
         combat._lungeSlamMotion(0); // the lunge owns his speed; don't let running drag it
       }
     }

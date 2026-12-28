@@ -308,6 +308,16 @@ const VCOMBO = {
       tex: 'paddyPowerStrike', prefix: 'cm',
       cuts: [[35, 0], [65, 1], [95, 2], [130, 3], [165, 4], [235, 5], [340, 6], [99999, 7]],
     },
+    dmc_stinger: {
+      tex: 'paddyDmcStinger', prefix: 'ds',
+      // f1 coil 0-45 | f2 rocket dash 45-105 | f3 paw rears back 105-170 | f4 overhead pounce 170-245
+      // | f5 downward slam 245-340 | f6 slide 340-410 | f7 skid 410-480 | f8 look-back 480+
+      cuts: [[45, 0], [105, 1], [170, 2], [245, 3], [340, 4], [410, 5], [480, 6], [99999, 7]],
+    },
+    dmc_trickster: {
+      tex: 'paddyDmcTrickster', prefix: 'dk',
+      cuts: [[45, 0], [105, 1], [175, 2], [245, 3], [340, 4], [410, 5], [480, 6], [99999, 7]],
+    },
     lunge_slam: {
       tex: 'paddyLungeSlam', prefix: 'cl',
       // f1 coil 0-55 | f2 launch 55-105 | f3 paw rears high 105-175 | f4 hang/whip over 175-255

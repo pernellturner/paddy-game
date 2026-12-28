@@ -311,7 +311,7 @@ export class TestLevel extends Phaser.Scene {
       const sparkAng = kn && kn.y < -300 ? -38 : (kn && kn.y > 300 ? 55 : -10);
       if (move.mega) megaClawFx(this, x, y, dir, move.mega === 'full');
       hitSpark(this, x, y, dir, !!move.heavy, sparkAng);
-      if (combat.key === 'lunge_slam') combat.onLungeHit();
+      if (combat.move && combat.move.lungeSlam) combat.onLungeHit();
       const pts = move.style * (combat.nice ? COMBO.niceStyleBonus : 1);
       this.meter.addHit(this.clock, combat.key, pts, res.airborne);
     }
