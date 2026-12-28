@@ -1,4 +1,4 @@
-import { MOVES, COMBO } from '../config.js';
+import { MOVES, COMBO, DODGE } from '../config.js';
 import { whoosh, chargeTick } from '../audio/Sfx.js';
 import { slashArc, afterimage, dust, speedLines, ChargeRing } from '../fx/HitFx.js';
 
@@ -24,6 +24,7 @@ export class Combat {
     this.fumbled = false;
     this.nice = false;
     this.holdFrom = null;
+    this.pressedAt = -99999;
     this.clear();
   }
 
@@ -57,6 +58,7 @@ export class Combat {
 
   press(now) {
     this.holdFrom = now;
+    this.pressedAt = now;
     if (this.state === 'charge') return;
     if (this.state === null) {
       const gap = now - this.lastEnd;
@@ -97,6 +99,7 @@ export class Combat {
   update(now, dt, input, onFloor) {
     // Release of Swipe button
     if (!input.attackHeld) {
+      if (this.holdFrom !== null) this.releasedAfter = now - this.holdFrom;
       if (this.state === 'charge') {
         const stage = this.chargeStage;
         const fullLauncher = this.charge >= 1;
@@ -110,12 +113,23 @@ export class Combat {
       this.holdFrom = null;
     }
 
+    if (this.state === 'charge') this.pending = null;
+
     // Queued tap fires on cancel point or when free
     if (this.pending && this.state !== 'charge'
       && (this.state === null || (this.canCancel() && !this.fumbled))) {
       const tap = this.pending;
       this.pending = null;
       this._startNext(now, onFloor, input, tap);
+    }
+
+    // A sprint Swipe that turns out to be a HOLD becomes the normal charge instead of a lunge.
+    if (this.state === 'hit' && this.key === 'lunge_slam' && this.lungeHoldWatch && input.attackHeld
+      && this.holdFrom !== null && now - this.holdFrom >= 170 && onFloor) {
+      this.clear();
+      this.state = 'charge';
+      this.chargeTime = 0;
+      this.chargeStage = 0;
     }
 
     // Hold Swipe on ground -> enter charge (short hold = Sky Launcher, longer hold = 3-stage Mega Pounce Claw!)
@@ -144,6 +158,16 @@ export class Combat {
     if (this.state === 'hit') this._advance(now, dt, onFloor);
   }
 
+  /** Running fast, not mid-combo, not fresh out of a dodge: a Swipe tap here is the lunge. */
+  _sprintLungeReady(now) {
+    if (now <= (this.p.lungeRollUntil || -99999)) return false;
+    const vx = this.p.sprite.body.velocity.x;
+    if (Math.abs(vx) < DODGE.sprintSpeed) return false;
+    const last = this.lastKey ? MOVES[this.lastKey] : null;
+    if (last && !last.air && now - this.lastEnd <= COMBO.branchWindow) return false;
+    return true;
+  }
+
   _startNext(now, onFloor, input, tap) {
     let key;
     let nice = false;
@@ -163,7 +187,23 @@ export class Combat {
       key = onFloor ? COMBO.groundStart : COMBO.airStart;
     }
     if (!!MOVES[key].air === onFloor) key = onFloor ? COMBO.groundStart : COMBO.airStart;
+    // Lunging Paw Slam: a Swipe tap during / right after a ground dodge, or while
+    // sprinting (when it isn't continuing a combo). Never on a hold (that charges).
+    if (onFloor) {
+      const heldNow = input.attackHeld ? now - this.pressedAt : this.releasedAfter;
+      const isTap = heldNow === undefined || heldNow < 170;
+      const afterDodge = now <= (this.p.lungeRollUntil || -99999);
+      const vx = this.p.sprite.body.velocity.x;
+      const sprinting = Math.abs(vx) >= DODGE.sprintSpeed && key === COMBO.groundStart && timing === 'start';
+      if (isTap && (afterDodge || sprinting)) {
+        key = 'lunge_slam';
+        this.p.lungeRollUntil = -99999;
+        nice = false;
+      }
+    }
+    this.carryChain = timing === 'chain';
     this._start(key, now, input);
+    this.carryChain = false;
     this.nice = nice;
     this.timing = timing;
     if (nice) this.p.onNiceTiming(timing);
@@ -192,8 +232,16 @@ export class Combat {
       }
       body.setVelocityX(body.velocity.x * 0.35 + this.p.facing * 85);
     } else {
-      body.setVelocityX(body.velocity.x * 0.55);
+      if (!this.move.lungeSlam) body.setVelocityX(body.velocity.x * (this.carryChain ? 0.8 : 0.55));
       if (this.move.lunge || this.move.zigzag) dust(this.scene, this.p.sprite.x, this.p.sprite.y, this.p.facing, this.move.heavy ? 7 : 4);
+    }
+    if (this.move.lungeSlam) {
+      this.entryVx = body.velocity.x * this.p.facing; // keep his running momentum
+      this.lungeHoldWatch = input.attackHeld && this.holdFrom !== null;
+      this.slamSlow = false;
+      this.lungeTravel = 0;
+      this.skidFrom = null;
+      dust(this.scene, this.p.sprite.x, this.p.sprite.y, -this.p.facing, 5);
     }
     this.p.onAttackStart();
   }
@@ -221,6 +269,9 @@ export class Combat {
       if (this.move.mega && this.phase === 'recover' && prev && prev.phase === 'strike') {
         dust(this.scene, this.p.sprite.x, this.p.sprite.y, -this.p.facing, 8);
       }
+      if (this.move.lungeSlam && this.phase === 'recover' && prev && prev.phase === 'strike') {
+        dust(this.scene, this.p.sprite.x, this.p.sprite.y, -this.p.facing, 6);
+      }
       this.lastFi = this.fi;
     }
     if (this.phase === 'strike' && !this.struck) {
@@ -237,6 +288,8 @@ export class Combat {
       const step = want - this.zigMoved;
       this.zigMoved = want;
       this.p.sprite.x += step * this.p.facing;
+    } else if (this.move.lungeSlam && onFloor) {
+      this._lungeSlamMotion(ms);
     } else if (!this.move.air && this.move.lunge && onFloor) {
       // Standard & Mega Pounce Claw forward root-motion lunge
       const u = (this.elapsed - this.lungeFrom) / this.lungeDur;
@@ -250,16 +303,69 @@ export class Combat {
 
     // Subtle motion afterimages on fast moves only (blazing golden trail on Mega Pounce Claw & Zoomies!)
     const isMega = !!this.move.mega;
+    const isLunge = !!this.move.lungeSlam;
     const isZoom = !!this.move.zigzag;
     const fastMove = isMega || isZoom || this.move.heavy || this.move.hop || this.key === 'twirl' || this.key === 'tailflip' || this.phase === 'strike';
     if (fastMove && this.phase !== 'recover') {
       this.ghostT -= ms;
       if (this.ghostT <= 0) {
-        this.ghostT = isMega ? 16 : (isZoom ? 22 : (this.move.heavy ? 34 : 52));
+        this.ghostT = isMega ? 16 : (isZoom ? 22 : (isLunge ? 46 : (this.move.heavy ? 34 : 52)));
         const tint = isMega ? 0xffd75e : (isZoom ? 0xffeaa0 : 0xfff0c4);
-        afterimage(this.scene, this.p.rig || this.p.view, tint, isMega ? 0.55 : 0.30, isMega ? 210 : 125);
+        afterimage(this.scene, this.p.rig || this.p.view, tint, isMega ? 0.55 : (isLunge ? 0.34 : 0.30), isMega ? 210 : (isLunge ? 170 : 125));
       }
     }
+  }
+
+  /**
+   * Lunging Paw Slam momentum curve (px/s along facing):
+   *  f1 coil: carry speed dips a little.  f2-f4: explosive ease-out rocket lunge.
+   *  f5 cleave: still driving forward.  f6-f8: smooth decelerating skid.
+   */
+  _lungeSlamMotion(ms) {
+    const body = this.p.sprite.body;
+    const t = this.elapsed;
+    const sm = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+    const entry = Math.max(0, this.entryVx || 0);
+    let v;
+    if (t < 55) {
+      v = entry * (1 - 0.45 * sm(t / 55)) + 60;
+    } else if (t < 255) {
+      const u = (t - 55) / 200;
+      const top = 1180;
+      const low = 560;
+      // fast launch, easing off toward the slam
+      v = top - (top - low) * (1 - Math.pow(1 - u, 1.6)) * 0.55;
+      v = Math.max(v, entry);
+    } else if (t < 345) {
+      const u = (t - 255) / 90;
+      v = 560 - 230 * sm(u);
+    } else {
+      if (this.skidFrom === null) this.skidFrom = body.velocity.x * this.p.facing;
+      const u = (t - 345) / 220;
+      v = this.skidFrom * (1 - sm(u)) + 40 * sm(u);
+    }
+    // Close in on an enemy ahead: ease the drive down so the downward cleave lands
+    // ON him instead of sailing past before the paw comes down.
+    if (t >= 55 && t < 345 && !this.slamSlow) {
+      const px = this.p.sprite.x;
+      const f = this.p.facing;
+      for (const e of this.p.scene.enemies || []) {
+        if (!e.alive || e.state === 'ko' || e.state === 'gone') continue;
+        const ahead = (e.x - px) * f;
+        if (ahead > -70 && ahead < 64) {
+          // gentle near the edge, firm only when he's right on top of the enemy
+          const k = Math.max(0.5, Math.min(1, (ahead - 6) / 58));
+          v = Math.min(v, Math.max(420, v * k));
+        }
+      }
+    }
+    if (this.slamSlow) v *= 0.35; // connected: plant just past the hit instead of sailing away
+    body.setVelocityX(v * this.p.facing);
+  }
+
+  /** Called by the level when the Lunging Paw Slam connects. */
+  onLungeHit() {
+    if (this.key === 'lunge_slam') this.slamSlow = true;
   }
 
   _onStrike() {

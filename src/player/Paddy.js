@@ -1,4 +1,4 @@
-import { MOVE, FEEL } from '../config.js';
+import { MOVE, FEEL, DODGE } from '../config.js';
 import { Combat } from './Combat.js';
 import { Dodge } from './Dodge.js';
 import { dust, niceFlash } from '../fx/HitFx.js';
@@ -95,6 +95,10 @@ export class Paddy {
 
     this.combat = new Combat(this);
     this.dodge = new Dodge(this);
+    this.lungeRollUntil = -99999; // Swipe tapped before this = Lunging Paw Slam
+    this.rollExitUntil = -99999;
+    this.wasDodgeActive = false;
+    this.wasDodgeGround = false;
   }
 
   // Back-compat for older debug helpers.
@@ -283,7 +287,7 @@ export class Paddy {
     // --- Button presses (all buffered, so early taps still count) ---------
     if (input.consumeJumpPress()) this.jumpBufferUntil = time + MOVE.jumpBuffer;
     if (input.consumeAttackPress()) combat.press(time);
-    if (input.consumeDodgePress()) this.dodgeBufferUntil = time + 150;
+    if (input.consumeDodgePress()) this.dodgeBufferUntil = time + 180;
 
     // --- Dodge -------------------------------------------------------------
     if (time <= this.dodgeBufferUntil && dodge.canStart(time, onFloor)
@@ -308,6 +312,16 @@ export class Paddy {
       else if (u >= 0.55 && combat.hasBuffered()) dodge.end(time); // roll into a swipe
       else dodge.update(time, delta > 32 ? 0.032 : dt);
     }
+
+    // Ground dodge just finished (or was cancelled into a swipe): open the lunge window
+    // and ease speed out of the roll instead of snapping.
+    if (this.wasDodgeActive && !dodge.active && this.wasDodgeGround) {
+      this.lungeRollUntil = time + DODGE.lungeWindow;
+      this.rollExitUntil = time + DODGE.exitBlend;
+    }
+    if (dodge.active && !dodge.air) this.lungeRollUntil = time + DODGE.lungeWindow;
+    this.wasDodgeActive = dodge.active;
+    this.wasDodgeGround = dodge.active && !dodge.air;
 
     // --- Jump (can cancel an attack's recovery) ---------------------------
     const wantsJump = time <= this.jumpBufferUntil;
@@ -371,7 +385,15 @@ export class Paddy {
       }
       if (!turning) this.skidding = false;
       vx = approach(vx, target, this.accelNow * dt);
+      if (time < this.rollExitUntil && onFloor && !combat.active) {
+        // just out of a roll: glide from the roll's exit speed toward the stick speed
+        const k = Math.min(1, dt / 0.07);
+        vx = body.velocity.x + (target - body.velocity.x) * k * 0.55 + (vx - body.velocity.x) * k * 0.45;
+      }
       body.setVelocityX(vx);
+      if (combat.active && combat.key === 'lunge_slam' && combat.state === 'hit' && onFloor) {
+        combat._lungeSlamMotion(0); // the lunge owns his speed; don't let running drag it
+      }
     }
     const ax = dt > 0 ? (body.velocity.x - this.lastVx) / dt : 0;
     this.lastVx = body.velocity.x;

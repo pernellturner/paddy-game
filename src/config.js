@@ -50,7 +50,7 @@ export const MOVE = {
   minJumpTime: 120, // ms before a release can shorten the jump
   maxFallSpeed: 860,
   coyoteTime: 100,
-  jumpBuffer: 130,
+  jumpBuffer: 180,
   spriteScale: 0.55,
   breathAmount: 0.03,
   landDuration: 100,
@@ -146,7 +146,12 @@ export const FEEL = {
 export const DODGE = {
   rollTime: 300,
   rollSpeed: 760,
-  rollEndSpeed: 280,     // eases from rollSpeed down to this
+  rollEndSpeed: 330,     // eases from the peak down to this (about run speed, so it flows into a run)
+  rollPeakSpeed: 820,    // top speed mid-roll
+  rollEaseIn: 0.22,      // fraction of the roll spent easing up to the peak
+  exitBlend: 150,        // ms after a roll ends over which speed eases to the stick's speed
+  lungeWindow: 260,      // ms after a ground dodge in which a Swipe tap becomes the Lunging Paw Slam
+  sprintSpeed: 285,      // Swipe tap while running at least this fast = Lunging Paw Slam
   invulnTime: 220,       // safe from hits for this long
   jumpCancelAt: 0.45,    // fraction of the roll after which jump cancels it
   attackCancelAt: 0.55,  // fraction after which a swipe cancels it
@@ -314,6 +319,30 @@ export const MOVES = {
     airKnock: { x: 30, y: -240 },
     hitStop: 45, shake: 0.004, shakeTime: 55, style: 12, pitch: 1.38, speedLines: true,
     windowOpen: 365, cancelAt: 400, next: 'swipe3',
+  },
+  // Lunging Paw Slam - Swipe tap while sprinting, or during / right after a dodge.
+  // Coiled crouch -> explosive forward lunge with the paw rearing high -> brief hang ->
+  // heavy downward paw cleave -> momentum skid that cancels into Rising Rake, jump or dodge.
+  lunge_slam: {
+    label: 'Lunging Paw Slam',
+    lungeSlam: true,
+    frames: [
+      G('k_jump_00', 55, 'windup', { sx: 1.12, sy: 0.86 }),
+      G('k_jump_00', 50, 'windup', { sx: 1.16, sy: 0.88 }),
+      G('k_jump_00', 70, 'windup', { sx: 0.96, sy: 1.08 }),
+      G('k_jump_00', 80, 'windup', { sx: 1.06, sy: 0.98 }),
+      G('k_jump_00', 90, 'strike', { sx: 1.14, sy: 0.88 }),
+      G('k_jump_00', 70, 'recover'),
+      G('k_jump_00', 70, 'recover'),
+      G('k_jump_00', 80, 'recover'),
+    ],
+    lunge: 226,
+    hitbox: { x: -120, y: -150, w: 295, h: 160 },
+    arc: { x: 58, y: -78, rx: 62, ry: 112, from: -105, to: 72, width: 34, color: 0xffffff, mid: 0xffe688, glow: 0xffb336, double: true },
+    knock: { x: 560, y: -230 },
+    airKnock: { x: 420, y: -260 },
+    hitStop: 85, shake: 0.011, shakeTime: 140, style: 22, pitch: 0.82, heavy: true, speedLines: true,
+    windowOpen: 330, cancelAt: 372, next: 'swipe2',
   },
   // Air 1 — Air Swipe: crisp downward-forward aerial crescent
   air1: {

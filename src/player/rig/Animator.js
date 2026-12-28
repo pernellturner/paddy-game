@@ -308,6 +308,12 @@ const VCOMBO = {
       tex: 'paddyPowerStrike', prefix: 'cm',
       cuts: [[35, 0], [65, 1], [95, 2], [130, 3], [165, 4], [235, 5], [340, 6], [99999, 7]],
     },
+    lunge_slam: {
+      tex: 'paddyLungeSlam', prefix: 'cl',
+      // f1 coil 0-55 | f2 launch 55-105 | f3 paw rears high 105-175 | f4 hang/whip over 175-255
+      // | f5 downward cleave 255-345 | f6-8 momentum skid 345-565
+      cuts: [[55, 0], [105, 1], [175, 2], [255, 3], [345, 4], [415, 5], [485, 6], [99999, 7]],
+    },
     megaClawPartial: {
       tex: 'paddyPowerStrike', prefix: 'cm',
       cuts: [[40, 0], [72, 1], [105, 2], [135, 3], [180, 4], [240, 5], [310, 6], [99999, 7]],

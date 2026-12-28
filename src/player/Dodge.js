@@ -39,6 +39,9 @@ export class Dodge {
     this.elapsed = 0;
     this.dir = dir;
     this.ghostT = 0;
+    this.exitDust = false;
+    // speed along the roll direction when it starts (never negative)
+    this.entrySpeed = Math.max(0, Math.min(DODGE.rollSpeed, this.p.sprite.body.velocity.x * dir));
     if (!this.air) {
       dust(this.scene, this.p.sprite.x, this.p.sprite.y, dir, 5);
       if (this.kind === 'backspring') {
@@ -58,6 +61,8 @@ export class Dodge {
   }
 
   get invulnerable() {
+    // The forward roll is safe for its whole length, so he rolls clean past an attack.
+    if (this.active && !this.air && this.kind === 'roll') return true;
     return this.active && this.elapsed < (this.kind === 'backspring' ? 250 : DODGE.invulnTime);
   }
 
@@ -78,6 +83,7 @@ export class Dodge {
     this.elapsed += dt * 1000;
     const body = this.p.sprite.body;
     const u = this.progress;
+    const smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
     if (this.air) {
       body.setVelocityX(this.dir * DODGE.airDashSpeed * (1 - 0.35 * easeOutQuad(u)));
       body.setVelocityY(0);
@@ -85,8 +91,18 @@ export class Dodge {
       const speed = 560 + (140 - 560) * easeOutQuad(u);
       body.setVelocityX(this.dir * speed);
     } else {
-      const speed = DODGE.rollSpeed + (DODGE.rollEndSpeed - DODGE.rollSpeed) * easeOutQuad(u);
+      // Forward roll: ease IN from the speed he came in with up to a peak,
+      // then ease OUT down to about run speed, so it never kicks or stops dead.
+      const peak = Math.max(DODGE.rollPeakSpeed, this.entrySpeed + 160);
+      const k = DODGE.rollEaseIn;
+      let speed;
+      if (u < k) speed = this.entrySpeed + (peak - this.entrySpeed) * smooth(u / k);
+      else speed = peak + (DODGE.rollEndSpeed - peak) * smooth((u - k) / (1 - k));
       body.setVelocityX(this.dir * speed);
+      if (!this.exitDust && u >= 0.80) {
+        this.exitDust = true;
+        dust(this.scene, this.p.sprite.x, this.p.sprite.y, -this.dir, 4);
+      }
     }
     this.ghostT -= dt * 1000;
     if (this.ghostT <= 0 && u < 0.9) {
@@ -94,7 +110,7 @@ export class Dodge {
       afterimage(this.scene, this.p.rig || this.p.view, this.kind === 'backspring' ? 0xd4f2ff : 0xbfe8ff, 0.38, 140);
     }
     if (u >= 1) {
-      if (this.kind === 'backspring') dust(this.scene, this.p.sprite.x, this.p.sprite.y, -this.dir, 4);
+      dust(this.scene, this.p.sprite.x, this.p.sprite.y, -this.dir, this.kind === 'backspring' ? 4 : 3);
       this.end(now);
       return false;
     }
