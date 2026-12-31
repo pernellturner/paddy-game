@@ -310,9 +310,10 @@ const VCOMBO = {
     },
     dmc_stinger: {
       tex: 'paddyDmcStinger', prefix: 'ds',
-      // f1 coil 0-45 | f2 rocket dash 45-105 | f3 paw rears back 105-170 | f4 overhead pounce 170-245
-      // | f5 downward slam 245-340 | f6 slide 340-410 | f7 skid 410-480 | f8 look-back 480+
-      cuts: [[45, 0], [105, 1], [170, 2], [245, 3], [340, 4], [410, 5], [480, 6], [99999, 7]],
+      frames: 16,
+      // 16-frame dash-lunge: 1-3 coil, 4-6 dash, 7-9 paw drawn back and up (held longer),
+      // 10-11 pounce and downswing, 12 slam, 13-14 slide and skid, 15-16 settle.
+      cuts: [[36, 0], [72, 1], [108, 2], [142, 3], [178, 4], [212, 5], [264, 6], [320, 7], [372, 8], [408, 9], [442, 10], [488, 11], [528, 12], [568, 13], [604, 14], [99999, 15]],
     },
     dmc_trickster: {
       tex: 'paddyDmcTrickster', prefix: 'dk',
@@ -625,7 +626,8 @@ export class Animator {
       if (!scene.textures.exists(spec.tex)) continue;
       if (!made[spec.tex]) {
         const tex = scene.textures.get(spec.tex);
-        for (let i = 0; i < VCOMBO.frames; i++) {
+        const nFrames = spec.frames || VCOMBO.frames;
+        for (let i = 0; i < nFrames; i++) {
           const k = spec.prefix + i;
           if (!tex.has(k)) tex.add(k, 0, i * VCOMBO.cellW, 0, VCOMBO.cellW, VCOMBO.cellH);
         }

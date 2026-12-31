@@ -344,9 +344,10 @@ export class Combat {
     const entry = Math.max(0, this.entryVx || 0);
     let v;
     const dmc = !!this.move.dmc;
-    const tCoil = dmc ? 45 : 55;
-    const tSlam = dmc ? 245 : 255;
-    const tSkid = dmc ? 340 : 345;
+    const d16 = !!this.move.dash16;
+    const tCoil = d16 ? 108 : (dmc ? 45 : 55);
+    const tSlam = d16 ? 442 : (dmc ? 245 : 255);
+    const tSkid = d16 ? 528 : (dmc ? 340 : 345);
     if (t < tCoil) {
       v = entry * (1 - 0.45 * sm(t / tCoil)) + 60;
     } else if (t < tSlam) {
@@ -380,7 +381,7 @@ export class Combat {
       }
     }
     // connected: keep gliding slightly through on the slide-through, then settle
-    if (this.slamSlow) v *= (this.move.dmc ? (t < 410 ? 0.62 : 0.4) : 0.35);
+    if (this.slamSlow) v *= (this.move.dash16 ? (t < 568 ? 0.62 : 0.4) : (this.move.dmc ? (t < 410 ? 0.62 : 0.4) : 0.35));
     body.setVelocityX(v * this.p.facing);
   }
 
