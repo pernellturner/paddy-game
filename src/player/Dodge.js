@@ -46,14 +46,15 @@ export class Dodge {
       dust(this.scene, this.p.sprite.x, this.p.sprite.y, dir, 5);
       if (this.kind === 'backspring') {
         // Nimble startled-cat upward spring backwards!
-        this.p.sprite.body.setVelocityY(-285);
+        this.backBaseY = this.p.sprite.y;
+        this.p.sprite.body.setVelocityY(-500);
       }
     }
   }
 
   get duration() {
     if (this.air) return DODGE.airDashTime;
-    return this.kind === 'backspring' ? 330 : DODGE.rollTime;
+    return this.kind === 'backspring' ? 390 : DODGE.rollTime;
   }
 
   get progress() {
@@ -88,8 +89,25 @@ export class Dodge {
       body.setVelocityX(this.dir * DODGE.airDashSpeed * (1 - 0.35 * easeOutQuad(u)));
       body.setVelocityY(0);
     } else if (this.kind === 'backspring') {
-      const speed = 560 + (140 - 560) * easeOutQuad(u);
+      const speed = (560 + (140 - 560) * easeOutQuad(u)) * (330 / 390);
       body.setVelocityX(this.dir * speed);
+      // Raised backflip: decelerating rise, brief apex, then a faster landing.
+      const height = (q) => {
+        const h = 62;
+        if (q <= 0 || q >= 0.94) return 0;
+        if (q < 0.50) {
+          const v = 1 - q / 0.50;
+          return h * (1 - v * v);
+        }
+        if (q < 0.60) return h;
+        const v = (q - 0.60) / 0.34;
+        return h * (1 - v * v);
+      };
+      if (dt > 0) {
+        const next = Math.min(1, (this.elapsed + dt * 1000) / this.duration);
+        const target = this.backBaseY - height(next);
+        body.setVelocityY((target - this.p.sprite.y) / dt);
+      }
     } else {
       // Forward roll: ease IN from the speed he came in with up to a peak,
       // then ease OUT down to about run speed, so it never kicks or stops dead.

@@ -146,6 +146,8 @@ export class Enemy {
     const maxVx = move.mega ? 620 : (wasAir ? 260 : 420);
     this.vx = dir * Math.min(Math.abs(k.x), maxVx) * Math.sign(k.x || 1);
     this.vy = k.y;
+    this.apexState = 'rise';
+    this.apexLeft = 0;
     this.facing = -dir; // face Paddy when hit
     this.warn.setVisible(false);
 
@@ -156,6 +158,12 @@ export class Enemy {
     }
 
     this.slammed = !!(move.endHang && this.vy > 200);
+    if (move.mega && this.vy < 0) {
+      // Send a spinning defeated enemy up and clear of Paddy's dash.
+      this.vy = Math.min(this.vy, -800);
+      this.bottom -= 12;
+      this.vx = dir * Math.max(Math.abs(this.vx), 760);
+    }
     this.floatLeft = (move.highTime || move.label === 'Sky Launcher'
       || ['Aerial Rave 1', 'Aerial Rave 2', 'Aerial Rave 3'].includes(move.label)) ? 1800 : 0;
     if (this.vy < -180 || wasAir || this.slammed) {
@@ -252,27 +260,27 @@ export class Enemy {
       } else if (this.floatLeft > 0 && !this.defeated && !this.slammed) {
         this.floatLeft -= ms;
         const c = P && P.combat;
+        if (c && (c.state !== 'hit' || !c.move || !c.move.air) && P.sprite.y < WORLD.groundTop - 5
+            && this.stateTime > 180 && P.sprite.body.velocity.y > 120) {
+          // Once Paddy starts dropping, the juggled enemy drops with him.
+          this.floatLeft = 0;
+        }
         if (c && c.state === 'hit' && c.move && c.move.air && !c.move.meteor) {
           // Keep the juggled enemy alongside Paddy through the longer aerial wind-ups.
           const targetY = Math.min(WORLD.groundTop, P.sprite.y + 18);
           const targetX = P.sprite.x + P.facing * 132;
-          const desiredY = Phaser.Math.Clamp((targetY - this.bottom) * 7, -420, 420);
+          const desiredY = Phaser.Math.Clamp((targetY - this.bottom) * 9 + P.sprite.body.velocity.y * 0.65, -650, 1050);
           const desiredX = Phaser.Math.Clamp((targetX - this.x) * 5, -220, 220);
           const k = 1 - Math.exp(-dt / 0.10);
           this.vy += (desiredY - this.vy) * k;
           this.vx += (desiredX - this.vx) * k;
         } else {
-          this.vy += GRAVITY * dt;
-          if (this.vy > 35) {
-            // Float gently at the top of the launch, giving Paddy time to follow.
-            this.vy = 35 + (this.vy - 35) * Math.exp(-dt / 0.035);
-            this.vy = Math.min(this.vy, 80);
-          }
+          this._fall(dt);
           this.vx *= Math.pow(AIR_DRAG, dt);
         }
         this.x += this.vx * dt;
       } else {
-        this.vy += GRAVITY * dt;
+        this._fall(dt);
         this.vx *= Math.pow(AIR_DRAG, dt);
         this.x += this.vx * dt;
       }
@@ -378,6 +386,36 @@ export class Enemy {
       }
     }
     this._syncVisual();
+  }
+
+  _fall(dt) {
+    if (this.slammed) {
+      this.vy += GRAVITY * 2.3 * dt;
+      this.vy = Math.min(this.vy, 1250);
+      return;
+    }
+    if (this.apexState === 'hang') {
+      this.apexLeft -= dt * 1000;
+      this.vy = 0;
+      if (this.apexLeft <= 0) {
+        this.apexState = 'fall';
+        this.vy = 25;
+      }
+      return;
+    }
+    if (this.vy < 0) {
+      // Rising enemies decelerate; tiny knock-ups still get a short apex.
+      this.vy += GRAVITY * dt;
+      if (this.vy >= 0) {
+        this.apexState = 'hang';
+        this.apexLeft = 85;
+        this.vy = 0;
+      }
+    } else {
+      this.apexState = 'fall';
+      this.vy += GRAVITY * 2.15 * dt;
+      this.vy = Math.min(this.vy, 1180);
+    }
   }
 
   _syncVisual() {

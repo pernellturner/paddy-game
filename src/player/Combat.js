@@ -479,6 +479,9 @@ export class Combat {
     if (m.clawWave && this.scene.spawnClawWave) {
       this.scene.spawnClawWave(s.x + this.p.facing * 44, s.y, this.p.facing);
     }
+    if (m.air && !m.meteor) {
+      s.body.setVelocityY(COMBO.hangLift);
+    }
     if (m.endHang) {
       this.hanging = false;
       s.body.setVelocityY(m.diveVy || 240);

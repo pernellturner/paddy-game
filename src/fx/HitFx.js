@@ -7,9 +7,10 @@ const DEG = Math.PI / 180;
 /**
  * Big bright swept crescent slash arc with crisp white core + soft warm-gold outer glow.
  */
+let slashSerial = 0;
+
 export function slashArc(scene, x, y, dir, arc) {
-  const g = scene.add.graphics().setDepth(13);
-  const rx = (arc.rx || arc.r || 85) * 1.18; // ~18% bigger & bolder!
+  const rx = (arc.rx || arc.r || 85) * 1.18;
   const ry = (arc.ry || arc.r || 85) * 1.18;
   const w = (arc.width || 24) * 1.12;
   const glowCol = arc.glow ?? 0xffb830;
@@ -17,80 +18,81 @@ export function slashArc(scene, x, y, dir, arc) {
   const coreCol = arc.color ?? 0xffffff;
   const tilt = (arc.tilt || 0) * DEG * dir;
   const state = { head: 0, tail: 0, fade: 1, grow: 1 };
+  const radius = Math.ceil(Math.max(rx, ry) * 1.15 + w * 2 + 12);
+  const size = radius * 2;
+  const key = 'clean-slash-' + (++slashSerial);
+  const tex = scene.textures.createCanvas(key, size, size);
+  const ctx = tex.getContext();
+  const img = scene.add.image(x, y, key).setOrigin(0.5).setDepth(28);
+  let destroyed = false;
+
+  const destroy = () => {
+    if (destroyed) return;
+    destroyed = true;
+    img.destroy();
+    scene.textures.remove(key);
+    scene.events.off('shutdown', destroy);
+  };
+  scene.events.once('shutdown', destroy);
+
+  const crescent = (lrx, lry, fromDeg, toDeg, width, color, alpha) => {
+    if (alpha <= 0.01) return;
+    const steps = 32;
+    const outer = [], inner = [];
+    const ct = Math.cos(tilt), st = Math.sin(tilt);
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const a = (fromDeg + (toDeg - fromDeg) * u) * DEG;
+      const bell = Math.pow(Math.max(0, Math.sin(u * Math.PI)), 0.7) * (0.45 + 0.55 * u);
+      const thick = width * bell;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const ox = ca * lrx * dir, oy = sa * lry;
+      const ix = ca * Math.max(4, lrx - thick) * dir;
+      const iy = sa * Math.max(4, lry - thick * (lry / Math.max(lrx, 1) * 0.7 + 0.3));
+      outer.push([radius + ox * ct - oy * st, radius + ox * st + oy * ct]);
+      inner.push([radius + ix * ct - iy * st, radius + ix * st + iy * ct]);
+    }
+    const pts = outer.concat(inner.reverse());
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = '#' + color.toString(16).padStart(6, '0');
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  };
 
   const draw = () => {
-    g.clear();
-    if (state.fade <= 0.01) return;
+    if (destroyed) return;
+    ctx.clearRect(0, 0, size, size);
     const span = arc.to - arc.from;
     const a0 = arc.from + span * state.tail;
     const a1 = arc.from + span * state.head;
-    if (Math.abs(a1 - a0) < 2) return;
-
-    const sx = rx * state.grow;
-    const sy = ry * state.grow;
-    const layers = arc.double ? [[sx, sy, w], [sx * 0.78, sy * 0.78, w * 0.68]] : [[sx, sy, w]];
-    for (const [lrx, lry, lw] of layers) {
-      // Soft luminous outer aura
-      sweptCrescent(g, x, y, dir, lrx, lry, a0, a1, lw * 2.0, tilt, glowCol, 0.30 * state.fade);
-      // Warm gold mid blade
-      sweptCrescent(g, x, y, dir, lrx, lry, a0, a1, lw * 1.12, tilt, midCol, 0.86 * state.fade);
-      // Bright razor white core
-      sweptCrescent(g, x, y, dir, lrx, lry, a0 + (a1 - a0) * 0.12, a1, lw * 0.60, tilt, coreCol, 0.99 * state.fade);
+    if (state.fade > 0.01 && Math.abs(a1 - a0) >= 2) {
+      const sx = rx * state.grow, sy = ry * state.grow;
+      const layers = arc.double ? [[sx, sy, w], [sx * 0.78, sy * 0.78, w * 0.68]] : [[sx, sy, w]];
+      for (const [lrx, lry, lw] of layers) {
+        crescent(lrx, lry, a0, a1, lw * 1.55, glowCol, 0.25 * state.fade);
+        crescent(lrx, lry, a0, a1, lw * 1.08, midCol, 0.86 * state.fade);
+        crescent(lrx, lry, a0 + (a1 - a0) * 0.12, a1, lw * 0.56, coreCol, 0.99 * state.fade);
+      }
     }
+    tex.refresh();
   };
 
   scene.tweens.add({
-    targets: state,
-    head: 1,
-    tail: 0.10,
-    duration: 46,
-    ease: 'Cubic.easeOut',
+    targets: state, head: 1, tail: 0.10, duration: 46, ease: 'Cubic.easeOut',
     onUpdate: draw,
     onComplete: () => {
       scene.tweens.add({
-        targets: state,
-        tail: 0.88,
-        fade: 0,
-        grow: 1.09,
-        duration: arc.double ? 330 : 270,
-        ease: 'Quad.easeOut',
-        onUpdate: draw,
-        onComplete: () => g.destroy(),
+        targets: state, tail: 0.88, fade: 0, grow: 1.09,
+        duration: arc.double ? 330 : 270, ease: 'Quad.easeOut',
+        onUpdate: draw, onComplete: destroy,
       });
     },
   });
   draw();
-}
-
-function sweptCrescent(g, cx, cy, dir, rx, ry, fromDeg, toDeg, width, tiltRad, color, alpha) {
-  if (alpha <= 0.01) return;
-  const steps = 22;
-  const outer = [];
-  const inner = [];
-  const ct = Math.cos(tiltRad);
-  const st = Math.sin(tiltRad);
-
-  for (let i = 0; i <= steps; i += 1) {
-    const u = i / steps;
-    const a = (fromDeg + (toDeg - fromDeg) * u) * DEG;
-    const bell = Math.pow(Math.sin(u * Math.PI), 0.7) * (0.45 + 0.55 * u);
-    const thick = width * bell;
-    const ca = Math.cos(a);
-    const sa = Math.sin(a);
-    const ox0 = ca * rx * dir;
-    const oy0 = sa * ry;
-    const ix0 = ca * Math.max(4, rx - thick) * dir;
-    const iy0 = sa * Math.max(4, ry - thick * (ry / Math.max(rx, 1) * 0.7 + 0.3));
-    outer.push({ x: cx + ox0 * ct - oy0 * st, y: cy + ox0 * st + oy0 * ct });
-    inner.push({ x: cx + ix0 * ct - iy0 * st, y: cy + ix0 * st + iy0 * ct });
-  }
-  g.fillStyle(color, alpha);
-  g.beginPath();
-  g.moveTo(outer[0].x, outer[0].y);
-  for (let i = 1; i < outer.length; i += 1) g.lineTo(outer[i].x, outer[i].y);
-  for (let i = inner.length - 1; i >= 0; i -= 1) g.lineTo(inner[i].x, inner[i].y);
-  g.closePath();
-  g.fillPath();
 }
 
 /** Tasteful crisp speed lines on the strongest hits & dashes (no clutter). */
@@ -269,7 +271,8 @@ export function afterimage(scene, view, tint = 0xbfe8ff, alpha = 0.38, life = 14
   img.setFlipX(view.flipX);
   img.setTintFill(tint);
   img.setAlpha(alpha);
-  img.setDepth(view.depth - 1);
+  img.setDepth(24);
+  img.isPaddyLayer = true;
   scene.tweens.add({
     targets: img,
     alpha: 0,

@@ -17,6 +17,7 @@ export class TestLevel extends Phaser.Scene {
     this.physics.world.setBounds(0, 0, WORLD.width, WORLD.height);
     this.physics.world.gravity.y = MOVE.gravity;
 
+    this.hideHud = new URLSearchParams(location.search).get('hud') === '0';
     this._drawBackdrop();
     this._buildGroundAndPlatforms();
 
@@ -32,8 +33,10 @@ export class TestLevel extends Phaser.Scene {
     this.enemyAutoAI = true;
     this.hideHud = new URLSearchParams(location.search).get('hud') === '0';
     if (this.hideHud) {
-      const ui = document.getElementById('touch-ui');
-      if (ui) ui.style.display = 'none';
+      for (const id of ['touch-ui', 'style-meter', 'rotate', 'debug', 'debug-panel']) {
+        const ui = document.getElementById(id);
+        if (ui) ui.style.setProperty('display', 'none', 'important');
+      }
     }
 
     this.physics.add.collider(this.paddy.sprite, this.ground);
@@ -87,13 +90,30 @@ export class TestLevel extends Phaser.Scene {
     if (!this.paddy || !this.enemies) return;
     for (const e of this.enemies) {
       if (e.sprite.depth !== 8) e.sprite.setDepth(8);
+      if (e.shadow && e.shadow.depth !== 5) e.shadow.setDepth(5);
+      if (e.warn && e.warn.depth !== 10) e.warn.setDepth(10);
     }
     const a = this.paddy.anim;
     const layers = [this.paddy.view, a.rig.root, a.vg, a.vj, a.vs, a.returnFade,
       ...(a.vcImgs || []).map((o) => o.img),
-      ...Object.values(a.va || {}).map((o) => o.img)];
+      ...Object.values(a.va || {}).map((o) => o && o.img)];
     for (const o of layers) {
-      if (o && o.depth < 12) o.setDepth(12);
+      if (!o) continue;
+      if (o === a.returnFade && a.returnGround) {
+        if (o.depth !== 24.8) o.setDepth(24.8);
+        continue;
+      }
+      // Preserve the relative order of Paddy's original layers.
+      if (o.depth < 20) o.setDepth(o.depth + 13);
+      if (o.depth < 25) o.setDepth(25);
+    }
+    for (const o of this.children.list) {
+      const tex = o.texture && o.texture.key;
+      if (tex && tex.startsWith('en_') && o.depth !== 8) o.setDepth(8);
+      if (o.isPaddyLayer && o.depth < 24) o.setDepth(24);
+      if (this.hideHud && (o.type === 'Text' || o.type === 'BitmapText')) {
+        if (o.visible) o.setVisible(false);
+      }
     }
   }
 
@@ -116,6 +136,13 @@ export class TestLevel extends Phaser.Scene {
    * The view leads a little in the direction he is running.
    */
   _updateCamera(dt) {
+    if (this.recordingCamera !== null && this.recordingCamera !== undefined) {
+      this.camX = this.recordingCamera;
+      this.camAim = this.recordingCamera;
+      this.camVel = 0;
+      this.cameras.main.setScroll(this.recordingCamera, 0);
+      return;
+    }
     if (dt <= 0) return;
     const s = this.paddy.sprite;
     const vx = s.body.velocity.x;
@@ -185,7 +212,7 @@ export class TestLevel extends Phaser.Scene {
     cloud(1980, 44, 0.9);
     cloud(2520, 72, 1);
 
-    this.add.text(180, 56, "Paddy's Way Home", {
+    this.introTitle = this.add.text(180, 56, "Paddy's Way Home", {
       fontFamily: 'system-ui, -apple-system, Segoe UI, sans-serif',
       fontSize: '28px',
       color: '#f7f4ea',
@@ -193,12 +220,16 @@ export class TestLevel extends Phaser.Scene {
       strokeThickness: 4,
     }).setOrigin(0, 0).setDepth(1);
 
-    this.add.text(180, 90, 'Tap swipe to combo. Hold, let go to launch. Flick the stick to roll.', {
+    this.introHelp = this.add.text(180, 90, 'Tap swipe to combo. Hold, let go to launch. Flick the stick to roll.', {
       fontFamily: 'system-ui, -apple-system, Segoe UI, sans-serif',
       fontSize: '14px',
       color: '#2c4c5c',
     }).setOrigin(0, 0).setDepth(1);
 
+    if (this.hideHud) {
+      this.introTitle.setVisible(false);
+      this.introHelp.setVisible(false);
+    }
     g.setDepth(-2);
   }
 

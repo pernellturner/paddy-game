@@ -54,7 +54,7 @@ export const MOVE = {
   doubleJumpVelocity: -600, // smaller, distinct second boost (apex ≈ 103px)
   jumpCutMultiplier: 0.65,
   minJumpTime: 120, // ms before a release can shorten the jump
-  maxFallSpeed: 860,
+  maxFallSpeed: 1080,
   coyoteTime: 100,
   jumpBuffer: 180,
   spriteScale: 0.55,
@@ -141,11 +141,11 @@ export const TOUCH = {
 // ---------------------------------------------------------------------------
 export const FEEL = {
   maxSpeedX: 900,        // hard cap so rolls and dashes can go faster than a run
-  fallGravityMul: 1.7,   // falling is heavier than rising = snappy arcs, no floaty drop
+  fallGravityMul: 2.15,  // falling is heavier than rising = snappy arcs, no floaty drop
   fastFallGravityMul: 2.2, // hold down in the air to drop fast
   fastFallMaxSpeed: 1150,
-  apexGravityMul: 0.8,   // a tiny float at the top of a held jump
-  apexBand: 70,          // |vertical speed| below this counts as "the top"
+  apexGravityMul: 0.45,  // a short hang at the top of each jump
+  apexBand: 55,          // |vertical speed| below this counts as "the top"
 };
 
 // Dodge roll (ground) and air dash. Times in ms, speeds in px/s.
@@ -186,9 +186,9 @@ export const MOVES = {
   swipe1: {
     label: 'Paw Swipe',
     frames: [
-      G("kt_swipe_g_00", 240, "windup"),
+      G("kt_swipe_g_00", 250, "windup"),
       G("kt_swipe_g_03", 120, "strike"),
-      G("kt_swipe_g_04", 390, "recover"),
+      G("kt_swipe_g_04", 560, "recover"),
     ],
     lunge: 48,
     hitbox: { x: 10, y: -88, w: 136, h: 86 },
@@ -196,7 +196,7 @@ export const MOVES = {
     knock: { x: 120, y: -45 },
     airKnock: { x: 95, y: -320 },
     hitStop: 70, shake: 0.004, shakeTime: 60, style: 12, pitch: 1.0,
-    windowOpen: 240, cancelAt: 520, next: 'swipe2', branch: 'million',
+    windowOpen: 250, cancelAt: 530, next: 'swipe2', branch: 'million',
   },
   // Hit 2 — Rising Rake: low coil -> 2-frame fast upward rake -> launches enemy high!
   swipe2: {
@@ -204,7 +204,7 @@ export const MOVES = {
     frames: [
       G("kt_swipe_g_01", 240, "windup"),
       G("kt_swipe_g_03", 120, "strike"),
-      G("kt_swipe_g_04", 390, "recover"),
+      G("kt_swipe_g_04", 560, "recover"),
     ],
     lunge: 44,
     hitbox: { x: 6, y: -124, w: 138, h: 122 },
@@ -218,9 +218,9 @@ export const MOVES = {
   swipe3: {
     label: 'Pounce Finisher',
     frames: [
-      G("k_jump_00", 240, "windup"),
+      G("k_jump_00", 250, "windup"),
       G("kt_swipe_g_03", 150, "strike"),
-      G("kt_swipe_g_04", 390, "recover"),
+      G("kt_swipe_g_04", 560, "recover"),
     ],
     lunge: 112,
     lungeOnStrike: true,
@@ -229,7 +229,7 @@ export const MOVES = {
     knock: { x: 680, y: -380 },
     airKnock: { x: 540, y: -300 },
     hitStop: 105, shake: 0.010, shakeTime: 140, style: 24, pitch: 0.8, heavy: true, speedLines: true,
-    windowOpen: 240, cancelAt: 550, next: 'swipe1', branch: 'zoomies',
+    windowOpen: 250, cancelAt: 560, next: 'swipe1', branch: 'zoomies',
   },
   // Short hold release: Sky Launcher
   launcher: {
@@ -256,7 +256,7 @@ export const MOVES = {
       G("k_jump_00", 240, "windup"),
       G("k_jump_00", 160, "recover", {"dash":true}),
       G("kt_swipe_g_03", 150, "strike"),
-      G("kt_swipe_g_04", 390, "recover"),
+      G("kt_swipe_g_04", 560, "recover"),
     ],
     lunge: 210, // bold lunge that finishes cleanly on screen
     lungeOnStrike: true,
@@ -275,7 +275,7 @@ export const MOVES = {
       G("k_jump_00", 240, "windup"),
       G("k_jump_00", 160, "recover", {"dash":true}),
       G("kt_swipe_g_03", 150, "strike"),
-      G("kt_swipe_g_04", 390, "recover"),
+      G("kt_swipe_g_04", 560, "recover"),
     ],
     lunge: 215,
     lungeOnStrike: true,
@@ -315,7 +315,7 @@ export const MOVES = {
       G("kt_swipe_g_03", 180, "strike", {"hit":{"knock":{"x":-25,"y":-30},"airKnock":{"x":-15,"y":-260},"hitStop":60}}),
       G("kt_swipe_g_02", 100, "recover"),
       G("kt_swipe_g_03", 180, "strike", {"hit":{"knock":{"x":140,"y":-590},"airKnock":{"x":110,"y":-440},"hitStop":85,"shake":0.008,"shakeTime":110,"heavy":true}}),
-      G("kt_swipe_g_04", 390, "recover"),
+      G("kt_swipe_g_04", 560, "recover"),
     ],
     lunge: 0,
     hitbox: { x: -65, y: -118, w: 200, h: 118 },
@@ -336,7 +336,7 @@ export const MOVES = {
       G("k_jump_00", 240, "windup"),
       G("k_jump_00", 320, "windup", {"dash":true}),
       G("k_jump_00", 120, "strike"),
-      G("k_jump_00", 390, "recover"),
+      G("k_jump_00", 560, "recover"),
     ],
     lunge: 256,
     hitbox: { x: -120, y: -155, w: 300, h: 165 },
@@ -356,7 +356,7 @@ export const MOVES = {
       G("k_jump_00", 240, "windup"),
       G("k_jump_00", 320, "windup", {"dash":true}),
       G("k_jump_00", 120, "strike"),
-      G("k_jump_00", 390, "recover"),
+      G("k_jump_00", 560, "recover"),
     ],
     lunge: 240,
     hitbox: { x: -120, y: -160, w: 300, h: 170 },
@@ -376,7 +376,7 @@ export const MOVES = {
       G("k_jump_00", 240, "windup"),
       G("k_jump_00", 320, "windup", {"dash":true}),
       G("k_jump_00", 120, "strike"),
-      G("k_jump_00", 390, "recover"),
+      G("k_jump_00", 560, "recover"),
     ],
     lunge: 226,
     hitbox: { x: -120, y: -150, w: 295, h: 160 },
@@ -400,7 +400,7 @@ export const MOVES = {
       G("kt_swipe_g_03", 110, "strike", {"hit":{"knock":{"x":18,"y":-18},"airKnock":{"x":14,"y":-240},"hitStop":40}}),
       G("kt_swipe_g_02", 80, "recover"),
       G("kt_swipe_g_03", 110, "strike", {"hit":{"knock":{"x":24,"y":-26},"airKnock":{"x":18,"y":-260},"hitStop":46}}),
-      G("kt_swipe_g_04", 390, "recover"),
+      G("kt_swipe_g_04", 560, "recover"),
     ],
     lunge: 32,
     hitbox: { x: 8, y: -102, w: 150, h: 100 },
@@ -416,7 +416,7 @@ export const MOVES = {
     frames: [
       G("kt_swipe_g_01", 240, "windup"),
       G("kt_swipe_g_03", 140, "strike"),
-      G("kt_swipe_g_04", 390, "recover"),
+      G("kt_swipe_g_04", 560, "recover"),
     ],
     lunge: 84,
     lungeOnStrike: true,
@@ -433,9 +433,9 @@ export const MOVES = {
     label: 'High Time',
     highTime: true,
     frames: [
-      G("k_jump_00", 240, "windup"),
+      G("k_jump_00", 250, "windup"),
       G("k_jump_02", 130, "strike"),
-      G("k_jump_03", 390, "recover"),
+      G("k_jump_03", 560, "recover"),
     ],
     lunge: 28,
     hitbox: { x: -6, y: -165, w: 144, h: 165 },
@@ -443,7 +443,7 @@ export const MOVES = {
     knock: { x: 40, y: -640 },
     airKnock: { x: 30, y: -500 },
     hitStop: 82, shake: 0.008, shakeTime: 105, style: 22, pitch: 1.32, speedLines: true,
-    windowOpen: 240, cancelAt: 530, next: 'swipe1',
+    windowOpen: 250, cancelAt: 540, next: 'swipe1',
   },
   // Branch after Hit 2 (pause then tap): TAIL ROUND TRIP!
   // Spinning tail-whirl cartwheel on front paws (2 hits), then lands cleanly.
@@ -456,7 +456,7 @@ export const MOVES = {
       G("k_spin_02", 140, "strike", {"hit":{"knock":{"x":48,"y":-140},"airKnock":{"x":35,"y":-320},"hitStop":62}}),
       G("k_spin_03", 140, "recover", {"spinLead":true}),
       G("k_spin_04", 140, "strike", {"hit":{"knock":{"x":145,"y":-430},"airKnock":{"x":95,"y":-440},"hitStop":74,"heavy":true}}),
-      G("kt_swipe_g_04", 390, "recover"),
+      G("kt_swipe_g_04", 560, "recover"),
     ],
     lunge: 72,
     hitbox: { x: -95, y: -128, w: 230, h: 128 },
@@ -474,7 +474,7 @@ export const MOVES = {
     frames: [
       G("k_jump_00", 240, "windup"),
       G("kt_swipe_g_03", 150, "strike"),
-      G("kt_swipe_g_04", 390, "recover"),
+      G("kt_swipe_g_04", 560, "recover"),
     ],
     lunge: 32,
     lungeOnStrike: true,
@@ -490,7 +490,7 @@ export const MOVES = {
     label: 'Aerial Rave 1',
     air: true,
     frames: [
-      G("kt_swipe_a_00", 240, "windup"),
+      G("kt_swipe_a_00", 133, "windup"),
       G("kt_swipe_a_03", 110, "strike"),
       G("kt_swipe_a_04", 360, "recover"),
     ],
@@ -499,13 +499,13 @@ export const MOVES = {
     knock: { x: 65, y: -300 },
     airKnock: { x: 24, y: -270 },
     hitStop: 64, shake: 0.004, shakeTime: 55, style: 13, pitch: 1.12,
-    windowOpen: 240, cancelAt: 510, next: 'air2',
+    windowOpen: 133, cancelAt: 403, next: 'air2',
   },
   air2: {
     label: 'Aerial Rave 2',
     air: true,
     frames: [
-      G("kt_swipe_a_00", 240, "windup"),
+      G("kt_swipe_a_00", 133, "windup"),
       G("kt_swipe_a_03", 110, "strike"),
       G("kt_swipe_a_04", 360, "recover"),
     ],
@@ -514,13 +514,13 @@ export const MOVES = {
     knock: { x: 60, y: -340 },
     airKnock: { x: 24, y: -275 },
     hitStop: 66, shake: 0.004, shakeTime: 60, style: 15, pitch: 1.22,
-    windowOpen: 240, cancelAt: 510, next: 'air3_rave',
+    windowOpen: 133, cancelAt: 403, next: 'air3_rave',
   },
   air3_rave: {
     label: 'Aerial Rave 3',
     air: true,
     frames: [
-      G("k_jump_03", 240, "windup"),
+      G("k_jump_03", 133, "windup"),
       G("kt_swipe_a_03", 110, "strike"),
       G("kt_swipe_a_04", 360, "recover"),
     ],
@@ -529,13 +529,13 @@ export const MOVES = {
     knock: { x: 60, y: -360 },
     airKnock: { x: 26, y: -280 },
     hitStop: 68, shake: 0.005, shakeTime: 68, style: 17, pitch: 1.32,
-    windowOpen: 240, cancelAt: 510, next: 'air4_rave',
+    windowOpen: 133, cancelAt: 403, next: 'air4_rave',
   },
   air4_rave: {
     label: 'Aerial Rave 4',
     air: true,
     frames: [
-      G("kt_swipe_a_00", 240, "windup"),
+      G("kt_swipe_a_00", 133, "windup"),
       G("kt_swipe_a_03", 110, "strike"),
       G("kt_swipe_a_04", 360, "recover"),
     ],
@@ -544,7 +544,7 @@ export const MOVES = {
     knock: { x: 180, y: -260 },
     airKnock: { x: 90, y: -250 },
     hitStop: 88, shake: 0.009, shakeTime: 120, style: 24, pitch: 0.92, heavy: true, speedLines: true,
-    windowOpen: 240, cancelAt: 510, next: 'air1',
+    windowOpen: 133, cancelAt: 403, next: 'air1',
   },
   // Pull down + Swipe in the air: METEOR POUNCE (Helm Breaker)!
   // Fast downward plunge -> explosive ground burst on landing!
@@ -553,7 +553,7 @@ export const MOVES = {
     air: true,
     meteor: true,
     frames: [
-      G("k_jump_03", 240, "windup"),
+      G("k_jump_03", 133, "windup"),
       G("kt_swipe_a_03", 775, "strike"),
     ],
     hitbox: { x: -24, y: -116, w: 168, h: 138 },
@@ -563,14 +563,14 @@ export const MOVES = {
     hitStop: 72, shake: 0.008, shakeTime: 100, style: 20, pitch: 0.9, speedLines: true,
     endHang: true,
     diveVy: 760,
-    windowOpen: 950, cancelAt: 1045, next: 'swipe1',
+    windowOpen: 843, cancelAt: 938, next: 'swipe1',
   },
   // Automatic ground impact burst when Meteor Pounce hits the floor!
   meteor_burst: {
     label: 'Meteor Pounce',
     frames: [
       G("kt_swipe_g_03", 110, "strike"),
-      G("kt_swipe_g_04", 390, "recover"),
+      G("kt_swipe_g_04", 560, "recover"),
     ],
     lunge: 0,
     hitbox: { x: -115, y: -118, w: 250, h: 124 },

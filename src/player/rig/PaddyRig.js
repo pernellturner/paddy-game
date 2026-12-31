@@ -578,7 +578,10 @@ export class PaddyRig {
       const im = scene.add.image(d.x, d.y, d.texture.key, d.frame.name);
       im.setOrigin(d.originX, d.originY);
       im.setScale(d.scaleX, d.scaleY);
-      im.setDepth(d.depth - 1);
+      im.setDepth(24);
+      im.isPaddyLayer = true;
+      im.setRotation(d.rotation);
+      im.setFlipX(d.flipX);
       im.setTint(tint);
       im.setAlpha(alpha);
       scene.tweens.add({ targets: im, alpha: 0, duration: life, onComplete: () => im.destroy() });
@@ -587,7 +590,8 @@ export class PaddyRig {
     const src = this.root;
     const g = scene.add.container(src.x, src.y);
     g.setScale(src.scaleX, src.scaleY);
-    g.setDepth(src.depth - 1);
+    g.setDepth(24);
+    g.isPaddyLayer = true;
     const clone = (ch) => {
       let c;
       if (ch.type === 'Container') {

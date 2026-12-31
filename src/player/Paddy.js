@@ -547,15 +547,23 @@ export class Paddy {
     let maxFall = (combat.state === 'hit' && combat.move && combat.move.meteor) ? 1250 : MOVE.maxFallSpeed;
     if (!onFloor) {
       const hang = combat.gravityMul();
+      const vy = body.velocity.y;
       if (this.acroPending) gMul = 0;
-      else if (dodge.active && dodge.air) gMul = 0;
-      else if (hang !== null) gMul = hang;
-      else if (time < this.djUntil) gMul = 1;
-      else if (input.crouch && body.velocity.y > -100) {
+      else if (dodge.active && (dodge.air || dodge.kind === 'backspring')) gMul = 0;
+      else if (combat.state === 'hit' && combat.move && combat.move.air && combat.phase === 'windup') {
+        // Freeze the vertical motion briefly while Paddy coils in mid-air.
+        body.setVelocityY(0);
+        gMul = 0;
+      } else if (hang !== null) {
+        if (Math.abs(vy) < 45) gMul = 0.16;
+        else if (vy > 0) gMul = 1.65;
+        else gMul = 0.85;
+      } else if (time < this.djUntil) gMul = 1;
+      else if (input.crouch && vy > -100 && combat.state !== 'hit') {
         gMul = FEEL.fastFallGravityMul;
         maxFall = FEEL.fastFallMaxSpeed;
-      } else if (input.jumpHeld && Math.abs(body.velocity.y) < FEEL.apexBand) gMul = FEEL.apexGravityMul;
-      else if (body.velocity.y > 0) gMul = FEEL.fallGravityMul;
+      } else if (Math.abs(vy) < FEEL.apexBand) gMul = FEEL.apexGravityMul;
+      else if (vy > 0) gMul = FEEL.fallGravityMul;
     }
     body.setGravityY(MOVE.gravity * (gMul - 1));
     if (body.velocity.y > maxFall) body.setVelocityY(maxFall);

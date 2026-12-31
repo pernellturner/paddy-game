@@ -1,3 +1,4 @@
+import { POLISH } from '../player/rig/PolishData.js';
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('Boot');
@@ -51,6 +52,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image('paddyDmcRoundTrip', 'assets/paddy/venice-dmc-roundtrip-ib.png');
     this.load.image('paddyDmcClawWave', 'assets/paddy/venice-dmc-clawwave-ib.png');
     this.load.image('paddyDmcAcrobat', 'assets/paddy/venice-dmc-acrobat-ib.png');
+    for (const sheet of POLISH.sheets) this.load.image(sheet.tex, 'assets/paddy/' + sheet.file);
     // Family-friendly enemies (Grumpy Bulldog & Cheeky Possum)
     const enemyActs = ['idle', 'wind', 'atk', 'hurt', 'air', 'ko'];
     for (const [kind, dir] of [['bulldog', 'bulldog'], ['possum', 'possum']]) {

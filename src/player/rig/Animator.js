@@ -14,7 +14,8 @@ import { shockwave } from '../../fx/HitFx.js';
  */
 import { PaddyRig, lerp, wrapAngle } from './PaddyRig.js';
 import { AIR, GROUND, mix, evalTrack, trackFor, val, LEG_NAMES } from './Poses.js';
-import { MOVES, MOVE } from '../../config.js';
+import { MOVES, MOVE, WORLD } from '../../config.js';
+import { POLISH } from './PolishData.js';
 
 export const GAIT = {
   walkOffsets: { nh: 0.0, nf: 0.25, fh: 0.5, ff: 0.75 },
@@ -277,7 +278,7 @@ const VCOMBO = {
   moves: {
     swipe1: {
       tex: 'paddyComboSwipe', prefix: 'cs',
-      cuts: [[30,0],[60,8],[240,9],[360,10],[520,11],[570,12],[650,13],[99999,6]],
+      cuts: [[30,0],[60,8],[250,9],[370,10],[530,11],[580,12],[660,13],[99999,6]]
     },
     swipe2: {
       tex: 'paddyComboRake', prefix: 'cr',
@@ -285,15 +286,15 @@ const VCOMBO = {
     },
     swipe3: {
       tex: 'paddyComboPounce', prefix: 'cp',
-      cuts: [[30,0],[60,8],[240,1],[315,2],[390,3],[550,5],[600,9],[680,6],[99999,10]],
+      cuts: [[30,0],[60,8],[250,1],[325,2],[400,3],[560,5],[610,9],[690,6],[99999,10]]
     },
     air1: {
       tex: 'paddyDmcAerialRave', prefix: 'da', frames: 12,
-      cuts: [[30,0],[60,12],[240,0],[350,1],[510,2],[570,13],[99999,2]],
+      cuts: [[20,0],[30,12],[133,0],[243,1],[403,2],[463,13],[99999,2]]
     },
     air2: {
       tex: 'paddyDmcAerialRave', prefix: 'da', frames: 12,
-      cuts: [[30,2],[60,14],[240,3],[350,4],[510,5],[570,15],[99999,5]],
+      cuts: [[20,2],[30,14],[133,3],[243,4],[403,5],[463,15],[99999,5]]
     },
     tailflip: {
       tex: 'paddyTailFlip', prefix: 'ct',
@@ -337,7 +338,7 @@ const VCOMBO = {
     hightime: {
       tex: 'paddyDmcHighTime', prefix: 'dh',
       // deliberate 85ms crouch coil (f0) -> rising swipe (f1) -> full uppercut (f2) -> spring up (f3-4) -> land & settle (f5-7)
-      cuts: [[30,8],[60,9],[240,0],[370,2],[530,3],[580,10],[660,4],[99999,5]],
+      cuts: [[30,8],[60,9],[250,0],[380,2],[540,3],[590,10],[670,4],[99999,5]]
     },
     roundtrip: {
       tex: 'paddyDmcRoundTrip', prefix: 'dr', frames: 10,
@@ -354,16 +355,16 @@ const VCOMBO = {
     },
     air3_rave: {
       tex: 'paddyDmcAerialRave', prefix: 'da', frames: 12,
-      cuts: [[30,5],[60,16],[240,6],[350,7],[510,8],[570,17],[99999,8]],
+      cuts: [[20,5],[30,16],[133,6],[243,7],[403,8],[463,17],[99999,8]]
     },
     air4_rave: {
       tex: 'paddyDmcAerialRave', prefix: 'da', frames: 12,
-      cuts: [[30,8],[60,18],[240,9],[350,10],[510,11],[570,19],[99999,11]],
+      cuts: [[20,8],[30,18],[133,9],[243,10],[403,11],[463,19],[99999,11]]
     },
     meteor: {
       tex: 'paddyDmcMeteor', prefix: 'dp',
       // f0 tucked mid-air coil -> f1-f3 blazing downward dive
-      cuts: [[30,8],[60,9],[240,0],[330,1],[420,10],[510,2],[600,11],[690,3],[780,1],[870,10],[960,2],[99999,11]],
+      cuts: [[20,8],[30,9],[133,0],[223,1],[313,10],[403,2],[493,11],[583,3],[673,1],[763,10],[853,2],[99999,11]]
     },
     meteor_burst: {
       tex: 'paddyDmcMeteor', prefix: 'dp',
@@ -747,6 +748,20 @@ export class Animator {
       this.vcAcro = { img, prefix: 'ac', idx: -1 };
       made.paddyDmcAcrobat = this.vcAcro;
     }
+    // Separate drawings let any move settle into the same neutral standing pose.
+    const polish = POLISH.sheets.filter(sheet => scene.textures.exists(sheet.tex));
+    this.vcPolish = polish.map((sheet, i) => {
+      const tex = scene.textures.get(sheet.tex);
+      for (const f of POLISH.index[sheet.tex]) {
+        if (!tex.has(f.name)) tex.add(f.name, 0, f.x, f.y, VCOMBO.cellW, VCOMBO.cellH);
+      }
+      const img = scene.add.image(0, 0, sheet.tex, POLISH.index[sheet.tex][0].name);
+      img.setOrigin(VCOMBO.footX / VCOMBO.cellW, VCOMBO.footY / VCOMBO.cellH);
+      img.setDepth(12.5).setVisible(false);
+      const item = { img, prefix: 'pp', idx: -1, tex: sheet.tex };
+      made['polish' + i] = item;
+      return item;
+    });
     this.vcImgs = Object.values(made);
     this.vcOn = false;
   }
@@ -900,7 +915,7 @@ export class Animator {
       return true;
     }
 
-        const entry = mode.startsWith('act:') && c.state === 'hit' ? this.vc[c.key] : null;
+        let entry = mode.startsWith('act:') && c.state === 'hit' ? this.vc[c.key] : null;
     if (!entry) {
       if (this.vcOn) {
         for (const o of this.vcImgs) o.img.setVisible(false);
@@ -914,7 +929,34 @@ export class Animator {
     const t = c.elapsed;
     let idx = entry.cuts[entry.cuts.length - 1][1];
     for (const [end, f] of entry.cuts) { if (t < end) { idx = f; break; } }
-    if (String(entry.img.frame.name) !== entry.prefix + idx || entry.idx !== idx) {
+
+    let custom = null;
+    const timing = POLISH.timings[c.key];
+    const anticipation = POLISH.anticipation[c.key];
+    if (anticipation && t < timing.windup) {
+      custom = anticipation.length === 1 || t >= 30 ? anticipation[anticipation.length - 1] : anticipation[0];
+    }
+    const recovery = POLISH.recovery[c.key];
+    if (recovery && timing && t >= timing.recovery) {
+      const rt = t - timing.recovery;
+      if (rt >= 180) {
+        const ends = [245, 315, 390, 470, 99999];
+        const j = ends.findIndex(end => rt < end);
+        custom = recovery.frames[j < 0 ? recovery.frames.length - 1 : j];
+      } else if (c.key === 'hightime') {
+        // Hold a low landing pose after the uppercut.
+        custom = recovery.frames[0];
+      }
+    }
+    if (custom) {
+      const chosen = this.vcPolish.find(o => o.tex === custom.tex);
+      if (chosen) {
+        for (const o of this.vcImgs) o.img.setVisible(false);
+        chosen.img.setTexture(custom.tex, custom.frame);
+        entry = { ...entry, img: chosen.img };
+      } else custom = null;
+    }
+    if (!custom && (String(entry.img.frame.name) !== entry.prefix + idx || entry.idx !== idx)) {
       entry.img.setFrame(entry.prefix + idx); entry.idx = idx;
     }
     entry.img.setVisible(true);
@@ -1621,7 +1663,95 @@ export class Animator {
       this._vact(dt, st, mode);
     }
     this._settleVisual(dt, st, vcUsed);
+    this._keepAboveFloor(st);
     return F;
+  }
+
+
+  // Cache the actual opaque outline of each combat drawing; transparent cell
+  // padding must not lift a sprite away from the floor.
+  _spriteOutline(im) {
+    if (!this.outlines) this.outlines = new Map();
+    const key = im.texture.key + ':' + im.frame.name;
+    if (this.outlines.has(key)) return this.outlines.get(key);
+    const f = im.frame;
+    if (!this.outlineCanvas) {
+      this.outlineCanvas = document.createElement('canvas');
+      this.outlineCanvas.width = VCOMBO.cellW;
+      this.outlineCanvas.height = VCOMBO.cellH;
+    }
+    const cv = this.outlineCanvas;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(im.texture.getSourceImage(), f.cutX, f.cutY, f.cutWidth, f.cutHeight,
+      0, 0, f.cutWidth, f.cutHeight);
+    const px = ctx.getImageData(0, 0, f.cutWidth, f.cutHeight).data;
+    const points = [];
+    // Convex-hull outline handles rotation without checking every pixel each frame.
+    const cols = [];
+    for (let x = 0; x < f.cutWidth; x += 2) {
+      let top = -1, bottom = -1;
+      for (let y = 0; y < f.cutHeight; y++) {
+        if (px[(y * f.cutWidth + x) * 4 + 3] > 40) {
+          if (top < 0) top = y;
+          bottom = y + 1;
+        }
+      }
+      if (top >= 0) { cols.push([x, top], [x, bottom], [x + 1, top], [x + 1, bottom]); }
+    }
+    cols.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lower = [], upper = [];
+    for (const pt of cols) {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], pt) <= 0) lower.pop();
+      lower.push(pt);
+    }
+    for (let i = cols.length - 1; i >= 0; i--) {
+      const pt = cols[i];
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], pt) <= 0) upper.pop();
+      upper.push(pt);
+    }
+    lower.pop(); upper.pop();
+    points.push(...lower, ...upper);
+    this.outlines.set(key, points);
+    return points;
+  }
+
+  _keepAboveFloor(st) {
+    const c = st.combat;
+    const back = this.vcBack && this.vcBack.img;
+    if (back && back.visible && st.dodge && st.dodge.active && st.dodge.kind === 'backspring') {
+      // Add a smooth upward arc to the backflip, strongest while upside down.
+      const u = Math.max(0, Math.min(1, st.dodge.progress));
+      back.y -= Math.sin(Math.PI * u) * 24;
+    }
+
+    const images = (this.vcImgs || []).map(o => o.img);
+    if (this.returnFade) images.push(this.returnFade);
+    for (const im of images) {
+      if (!im.visible || im.alpha <= 0) continue;
+      const points = this._spriteOutline(im);
+      const sn = Math.sin(im.rotation), cs = Math.cos(im.rotation);
+      let maxY = -Infinity;
+      for (const [x, y] of points) {
+        const lx = (x - im.originX * im.frame.cutWidth) * im.scaleX;
+        const ly = (y - im.originY * im.frame.cutHeight) * im.scaleY;
+        maxY = Math.max(maxY, lx * sn + ly * cs);
+      }
+      // Keep feet on raised platforms as well when Paddy is standing on one.
+      const floor = st.onFloor ? Math.min(WORLD.groundTop, st.y) : WORLD.groundTop;
+      const over = im.y + maxY - floor;
+      if (over > 0) im.y -= over;
+    }
+
+    // Remember the corrected position for a continuous return to idle.
+    if (this.lastMoveVisual) {
+      const active = (this.vcImgs || []).find(o => o.img.visible && o.img.alpha > 0.5);
+      if (active) {
+        this.lastMoveVisual.x = active.img.x;
+        this.lastMoveVisual.y = active.img.y;
+      }
+    }
   }
 
   // Ease the last move drawing into the approved idle, walk or air animation.
@@ -1648,6 +1778,7 @@ export class Animator {
       if (Math.abs(st.x - last.px) < 80) {
         this.returnFrom = last;
         this.returnT = 0;
+        this.returnGround = !!st.onFloor;
         this.returnFade.setTexture(last.tex, last.frame)
           .setOrigin(last.originX, last.originY)
           .setScale(last.sx, last.sy).setRotation(last.rotation);
@@ -1656,21 +1787,28 @@ export class Animator {
     if (!this.returnFade || !this.returnFrom || this.returnT >= 1) return;
     // Account for landing: don't drag an airborne pose sideways through the ground.
     const last = this.returnFrom;
-    this.returnT = Math.min(1, this.returnT + dt / 0.12);
-    if (this.returnT >= 1 || Math.abs(st.x - last.px) > 100) {
+    const duration = this.returnGround ? 0.22 : 0.12;
+    this.returnT = Math.min(1, this.returnT + dt / duration);
+    const interrupted = st.combat && (st.combat.state === 'charge' || st.combat.state === 'hit') ||
+      (st.dodge && st.dodge.active);
+    if (this.returnT >= 1 || Math.abs(st.x - last.px) > 100 || interrupted) {
       this.returnFade.setVisible(false);
       this.returnFrom = null;
       return;
     }
     const w = smooth01(this.returnT);
+    // Keep the returning drawing opaque underneath, avoiding a see-through cat.
     this.rig.root.setAlpha(this.rig.root.alpha * w);
     for (const o of [this.vg, this.vj, this.vs, ...Object.values(this.va || {}).map(v => v && v.img)]) {
       if (o && o.visible) o.setAlpha(o.alpha * w);
     }
     const x = last.x + (st.x - last.px);
     const y = last.y + (st.y - last.py) * w;
+    // Ground recovery: the new pose fades in over an opaque previous pose,
+    // so the background never shows through Paddy during the blend.
+    this.returnFade.setDepth(this.returnGround ? 24.8 : 26);
     this.returnFade.setPosition(x, y).setRotation(last.rotation * (1 - w))
-      .setAlpha(1 - w).setVisible(true);
+      .setAlpha(this.returnGround ? Math.min(1, (1 - w) * 4) : 1 - w).setVisible(true);
   }
 
   _groundBody(dt, st) {
