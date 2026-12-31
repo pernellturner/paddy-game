@@ -511,20 +511,20 @@ export class TestLevel extends Phaser.Scene {
     }
   }
 
-  /** Soft separation so grounded enemies don't clip directly into Paddy and hide his strikes. */
+  /** Keep grounded enemies visibly side-by-side with Paddy so neither clips through or hides hits. */
   _separateEnemies(dt) {
     const P = this.paddy;
-    if (P.dodge.active || !P.combat.active) return;
-    if (P.combat.move && (P.combat.move.lungeSlam || P.combat.move.mega || P.combat.move.zigzag)) return;
+    if (P.dodge.active) return;
+    if (P.combat.active && P.combat.move && P.combat.move.zigzag) return;
     const px = P.sprite.x;
     if (!P.sprite.body.onFloor()) return;
     for (const e of this.enemies) {
       if (!e.alive || e.airborne || e.state === 'ko' || e.state === 'gone') continue;
       const dx = e.x - px;
-      const minGap = 44;
+      const minGap = 72;
       if (Math.abs(dx) < minGap) {
-        const pushDir = P.facing || Math.sign(dx) || 1;
-        e.x += pushDir * Math.min(2.2, (minGap - Math.abs(dx)) * Math.min(1, dt * 14));
+        const pushDir = (P.combat.active ? P.facing : (Math.sign(dx) || P.facing || 1));
+        e.x += pushDir * Math.min(5.0, (minGap - Math.abs(dx)) * Math.min(1, dt * 22));
       }
     }
   }

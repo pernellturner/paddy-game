@@ -420,7 +420,10 @@ export class Combat {
 
   /** Called by the level when the Lunging Paw Slam connects. */
   onLungeHit() {
-    if (this.move && this.move.lungeSlam) this.slamSlow = true;
+    if (this.move && this.move.lungeSlam) {
+      this.slamSlow = true;
+      this.p.sprite.body.setVelocityX(this.p.sprite.body.velocity.x * 0.25);
+    }
   }
 
   _onStrike() {

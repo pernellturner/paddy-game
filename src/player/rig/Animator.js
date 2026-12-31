@@ -426,7 +426,7 @@ export class Animator {
     }
     this.vg = scene.add.image(0, 0, 'paddyVenice', 'vg0');
     this.vg.setOrigin(VENICE.footX / VENICE.cellW, VENICE.footY / VENICE.cellH);
-    this.vg.setDepth(10.1);
+    this.vg.setDepth(12.1);
     this.vg.setVisible(false);
     this.vgOn = false;
     this.vgW = 0;       // 0 = puppet only, 1 = drawings only
@@ -450,8 +450,9 @@ export class Animator {
     // over quickly so the two pictures don't sit on top of each other
     // on/off with a gap between the two so the drawings don't flicker
     const gm = running ? this.g * this.moving : 0;
-    if (!this.vgOn && gm > VENICE.onAt) this.vgOn = true;
-    if (this.vgOn && (gm < VENICE.offAt || !running)) this.vgOn = false;
+    const fastSlide = running && Math.abs(st.vx) > 105;
+    if (!this.vgOn && (gm > VENICE.onAt || fastSlide)) this.vgOn = true;
+    if (this.vgOn && ((!fastSlide && gm < VENICE.offAt) || !running)) this.vgOn = false;
     // quick straight cross-fade (under one frame) so the puppet and the
     // drawings never sit half on top of each other for long
     const step = dt / VENICE.fade;
@@ -509,7 +510,7 @@ export class Animator {
     }
     this.vj = scene.add.image(0, 0, 'paddyVeniceJump', 'vj0');
     this.vj.setOrigin(VJUMP.footX / VJUMP.cellW, VJUMP.footY / VJUMP.cellH);
-    this.vj.setDepth(10.2);
+    this.vj.setDepth(12.2);
     this.vj.setVisible(false);
     this.vjFloor = true;
     this.vjAirT = 0;
@@ -617,7 +618,7 @@ export class Animator {
     }
     this.vs = scene.add.image(0, 0, 'paddyVeniceSwipe', 'vs0');
     this.vs.setOrigin(VSWIPE.footX / VSWIPE.cellW, VSWIPE.footY / VSWIPE.cellH);
-    this.vs.setDepth(10.3);
+    this.vs.setDepth(12.3);
     this.vs.setVisible(false);
     this.vsOn = false;
     this.vsIdx = -1;
@@ -678,7 +679,7 @@ export class Animator {
         }
         const img = scene.add.image(0, 0, spec.tex, spec.prefix + '0');
         img.setOrigin(VCOMBO.footX / VCOMBO.cellW, VCOMBO.footY / VCOMBO.cellH);
-        img.setDepth(10.45);
+        img.setDepth(12.5);
         img.setVisible(false);
         made[spec.tex] = { img, prefix: spec.prefix, idx: -1 };
       }
@@ -693,7 +694,7 @@ export class Animator {
       }
       const img = scene.add.image(0, 0, 'paddyPowerCharge', 'cc0');
       img.setOrigin(VCOMBO.footX / VCOMBO.cellW, VCOMBO.footY / VCOMBO.cellH);
-      img.setDepth(10.45);
+      img.setDepth(12.5);
       img.setVisible(false);
       this.vcCharge = { img, prefix: 'cc', idx: -1 };
       made.paddyPowerCharge = this.vcCharge;
@@ -707,7 +708,7 @@ export class Animator {
       }
       const img = scene.add.image(0, 0, 'paddyBackspring', 'cb0');
       img.setOrigin(VCOMBO.footX / VCOMBO.cellW, VCOMBO.footY / VCOMBO.cellH);
-      img.setDepth(10.45);
+      img.setDepth(12.5);
       img.setVisible(false);
       this.vcBack = { img, prefix: 'cb', idx: -1 };
       made.paddyBackspring = this.vcBack;
@@ -721,7 +722,7 @@ export class Animator {
       }
       const img = scene.add.image(0, 0, 'paddyDmcAirHike', 'ah0');
       img.setOrigin(VCOMBO.footX / VCOMBO.cellW, VCOMBO.footY / VCOMBO.cellH);
-      img.setDepth(10.45);
+      img.setDepth(12.5);
       img.setVisible(false);
       this.vcAirHike = { img, prefix: 'ah', idx: -1 };
       made.paddyDmcAirHike = this.vcAirHike;
@@ -735,7 +736,7 @@ export class Animator {
       }
       const img = scene.add.image(0, 0, 'paddyDmcAcrobat', 'ac0');
       img.setOrigin(VCOMBO.footX / VCOMBO.cellW, VCOMBO.footY / VCOMBO.cellH);
-      img.setDepth(10.45);
+      img.setDepth(12.5);
       img.setVisible(false);
       this.vcAcro = { img, prefix: 'ac', idx: -1 };
       made.paddyDmcAcrobat = this.vcAcro;
@@ -806,7 +807,21 @@ export class Animator {
       if (acroIdx >= 0) {
         for (const o of this.vcImgs) if (o.img !== this.vcAcro.img) o.img.setVisible(false);
         if (acroIdx !== this.vcAcro.idx) { this.vcAcro.img.setFrame('ac' + acroIdx); this.vcAcro.idx = acroIdx; }
-        this.vcAcro.img.setVisible(true).setAlpha(1).setRotation(0).setPosition(st.x, st.y).setScale(rig.root.scaleX, rig.root.scaleY);
+        const absSX = Math.abs(rig.root.scaleX);
+        let drawX = st.x;
+        let drawSX = rig.root.scaleX;
+        let drawRot = 0;
+        if (st.wallSlide) {
+          // ac0 has paws on the LEFT side; flip when wall is on the RIGHT (+1) and offset outside the wall face
+          const wd = st.wallDir || 1;
+          drawSX = wd > 0 ? -absSX : absSX;
+          drawX = st.x - wd * 22;
+        } else if (st.wallKickT >= 0 && st.wallKickT < 0.34) {
+          const u = Math.min(1, st.wallKickT / 0.34);
+          // Crisp acrobatic flip tilt during wall kick-off
+          drawRot = Math.sin(u * Math.PI) * -0.45 * Math.sign(drawSX || 1);
+        }
+        this.vcAcro.img.setVisible(true).setAlpha(1).setRotation(drawRot).setPosition(drawX, st.y).setScale(drawSX, rig.root.scaleY);
         rig.ghostSource = this.vcAcro.img;
         rig.root.setAlpha(0);
         if (this.vg) this.vg.setAlpha(0);
@@ -1520,7 +1535,7 @@ export class Animator {
     const yaw = val(B, 'yaw');
     if (yaw) {
       const fv = Math.cos(yaw);
-      R.flip = this.visFacing * Math.sign(fv || 1) * (0.42 + 0.58 * Math.pow(Math.abs(fv), 1.4));
+      R.flip = this.visFacing * Math.sign(fv || 1) * (0.52 + 0.48 * Math.pow(Math.abs(fv), 1.2));
       R.headFlip = Math.cos(yaw + 0.5) * fv < 0;
     }
 

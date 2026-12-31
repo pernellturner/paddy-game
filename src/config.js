@@ -256,7 +256,7 @@ export const MOVES = {
       G('kt_swipe_g_03', 120, 'strike', { angle: 12, sx: 1.28, sy: 0.80 }),
       G('kt_swipe_g_04', 440, 'recover', { angle: 0 }), // sliding stop + cool over-the-shoulder look!
     ],
-    lunge: 335, // ~40% of the 844px screen!
+    lunge: 210, // bold lunge that finishes cleanly on screen
     lungeOnStrike: true,
     hitbox: { x: -140, y: -135, w: 320, h: 135 },
     arc: { x: 24, y: -44, rx: 142, ry: 74, from: -140, to: 45, width: 34, color: 0xffffff, mid: 0xffe688, glow: 0xffaa28, double: true },
@@ -613,8 +613,8 @@ export const COMBO = {
   powerStage3: 1180,
   groundMoveMul: 0.15,
   airMoveMul: 0.55,
-  hangGravityMul: 0.05, // extra acrobatic air hang!
-  hangLift: -75,       // punchy upward pop per aerial hit!
+  hangGravityMul: 0.28, // buoyant gravity arc: small rise on hit, gentle drift down between hits
+  hangLift: -155,       // lively upward pop per aerial hit
   maxHangs: 9,
 };
 

@@ -348,7 +348,7 @@ export class Paddy {
         this.wallDir = wd; // -1 = wall on left, +1 = wall on right
         this.lastWallDir = wd;
         this.wallCoyoteUntil = time + 120;
-        if (body.velocity.y > -40) {
+        if (body.velocity.y > -260) {
           this.wallSlide = true;
           this.setFacing(-wd); // face away from the wall, paws pressed on it!
           if (body.velocity.y > 155) body.setVelocityY(155);
@@ -429,7 +429,12 @@ export class Paddy {
     if (body.velocity.y >= 0 && time >= this.djUntil) this.variableJump = false;
 
     // --- Combat ------------------------------------------------------------
+    const wasCombatActive = combat.active;
     if (!dodge.active) combat.update(time, dt, input, onFloor);
+    // Damp leftover lunge velocity when a ground move finishes with no stick input so Paddy doesn't slide in idle
+    if (wasCombatActive && !combat.active && onFloor && input.moveX === 0) {
+      body.setVelocityX(body.velocity.x * 0.18);
+    }
 
     const wantCrouch = onFloor && input.crouch && !wantsJump && !combat.active && !dodge.active;
     this._setCrouching(wantCrouch);
@@ -606,9 +611,13 @@ export class Paddy {
       jumping: this.jumpStartedAt > 0 && now - this.jumpStartedAt < 400 && now >= this.djUntil && djAge > 0.4,
       jumpAge: (now - this.jumpStartedAt) / 1000,
       djAge: djAge >= 0 && djAge < 0.4 ? djAge : null,
-      dodge: { active: this.dodge.active, air: this.dodge.air, progress: this.dodge.active ? this.dodge.progress : 0 },
-      combat: { state: c.state, key: c.key, elapsed: c.elapsed, serial: c.serial, charge: c.charge },
-      snapTurn: this.dodge.active || c.state === 'hit',
+      dodge: { active: this.dodge.active, air: this.dodge.air, kind: this.dodge.kind || 'roll', progress: this.dodge.active ? this.dodge.progress : 0 },
+      combat: { state: c.state, key: c.key, elapsed: c.elapsed, serial: c.serial, charge: c.charge, chargeStage: c.chargeStage || 0, chargeTime: c.chargeTime || 0 },
+      wallSlide: !!this.wallSlide,
+      wallDir: this.wallDir || this.lastWallDir || 0,
+      wallKickT: this.wallKickAt > 0 ? (now - this.wallKickAt) / 1000 : -1,
+      enemyStepT: this.enemyStepAt > 0 ? (now - this.enemyStepAt) / 1000 : -1,
+      snapTurn: this.dodge.active || c.state === 'hit' || this.wallSlide,
     });
   }
 

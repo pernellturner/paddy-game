@@ -254,7 +254,7 @@ export function megaClawFx(scene, x, y, dir, full = true) {
 
   // Crisp warm screen flash + speed lines
   if (full) {
-    scene.cameras.main.flash(115, 255, 246, 210, false);
+    scene.cameras.main.flash(55, 255, 232, 170, false);
     speedLines(scene, x, y, dir, 8, 0xfff8d6);
   }
 }
@@ -420,7 +420,7 @@ export function shockwave(scene, x, y) {
 }
 
 export function starPoof(scene, x, y) {
-  const puff = scene.add.circle(x, y, 22, 0xffffff, 0.95).setDepth(34);
+  const puff = scene.add.circle(x, y, 18, 0xfff0c2, 0.75).setDepth(34);
   puff.setStrokeStyle(2, 0xffe49c, 0.8);
   scene.tweens.add({
     targets: puff,

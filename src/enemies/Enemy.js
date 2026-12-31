@@ -52,7 +52,7 @@ export class Enemy {
 
     this.shadow = scene.add.ellipse(x, WORLD.groundTop + 2, this.w * 0.9, 10, 0x000000, 0.2).setDepth(5);
     this.sprite = scene.add.image(x, WORLD.groundTop, this.spec.prefix + 'idle_00');
-    this.sprite.setOrigin(0.5, 1);
+    this.sprite.setOrigin(0.5, 0.5);
     this.sprite.setScale(this.spec.scale);
     this.sprite.setDepth(8);
 
@@ -169,9 +169,9 @@ export class Enemy {
     this.hp = Math.max(0, this.hp - dmg);
     if (this.hp <= 0) this.defeated = true;
 
-    // Very brief 1-2 frame white hit flash + punchy squash/stretch
-    this.flashLeft = 30;
-    this.sprite.setTintFill(0xffffff);
+    // Brief warm impact tint (keeps cartoon outlines readable, never a blocky white cutout)
+    this.flashLeft = 45;
+    this.sprite.setTint(0xffe7a8);
     const sx = this.spec.scale * (move.heavy ? 1.30 : 1.20);
     const sy = this.spec.scale * (move.heavy ? 0.72 : 0.82);
     this.scene.tweens.killTweensOf(this.sprite);
@@ -200,7 +200,13 @@ export class Enemy {
     this.bottom = WORLD.groundTop;
     this.vy = 0;
     this.vx *= 0.25;
+    this.spinKO = false;
+    this.sprite.setAngle(0);
     this.warn.setVisible(false);
+    // Juicy ground squash on KO landing
+    this.scene.tweens.killTweensOf(this.sprite);
+    this.sprite.setScale(this.spec.scale * 1.28, this.spec.scale * 0.72);
+    this.scene.tweens.add({ targets: this.sprite, scaleX: this.spec.scale, scaleY: this.spec.scale, duration: 200, ease: 'Back.easeOut' });
     dust(this.scene, this.x, WORLD.groundTop, 0, 6);
   }
 
@@ -241,20 +247,28 @@ export class Enemy {
       if (this.bottom >= WORLD.groundTop) {
         this.bottom = WORLD.groundTop;
         const impactVy = this.vy;
+        this.sprite.setAngle(0);
         if (this.slammed && impactVy > 220) {
-          // Big slam bounce + dust shockwave!
+          // Big slam bounce + squash + dust shockwave!
           this.slammed = false;
           this.vy = -Math.max(360, impactVy * SLAM_BOUNCE);
           this.vx *= 0.72;
+          this.scene.tweens.killTweensOf(this.sprite);
+          this.sprite.setScale(this.spec.scale * 1.32, this.spec.scale * 0.68);
+          this.scene.tweens.add({ targets: this.sprite, scaleX: this.spec.scale, scaleY: this.spec.scale, duration: 190, ease: 'Back.easeOut' });
           shockwave(this.scene, this.x, WORLD.groundTop);
           this.scene.cameras.main.shake(120, 0.006);
         } else if (impactVy > 340) {
           this.vy = -impactVy * NORM_BOUNCE;
           this.vx *= 0.65;
+          this.scene.tweens.killTweensOf(this.sprite);
+          this.sprite.setScale(this.spec.scale * 1.24, this.spec.scale * 0.76);
+          this.scene.tweens.add({ targets: this.sprite, scaleX: this.spec.scale, scaleY: this.spec.scale, duration: 170, ease: 'Back.easeOut' });
           dust(this.scene, this.x, WORLD.groundTop, 0, 5);
         } else {
           this.vy = 0;
           this.airborne = false;
+          this.spinKO = false;
           if (this.defeated) {
             this._startKo();
           } else {
@@ -334,7 +348,9 @@ export class Enemy {
     const key = this.spec.prefix + act + '_0' + idx;
     if (this.scene.textures.exists(key)) this.sprite.setTexture(key);
 
-    this.sprite.setPosition(this.x, this.bottom + this.spec.footPad);
+    const halfH = (this.sprite.displayHeight || this.h) * 0.5;
+    const clampedY = Math.min(this.bottom - halfH + this.spec.footPad, WORLD.groundTop - halfH + 2);
+    this.sprite.setPosition(this.x, clampedY);
     // Source art faces right; flipX when facing left
     this.sprite.setFlipX(this.facing < 0);
 
