@@ -39,7 +39,11 @@ export class BootScene extends Phaser.Scene {
     this.load.image('paddyZoomies', 'assets/paddy/venice-zoomies-dash.png');
     this.load.image('paddyBackspring', 'assets/paddy/venice-backspring-dodge.png');
     // 4K Venice DMC dash-attack sheets, sliced at 0.194 onto the same 480x330 cells
-    this.load.image('paddyDmcStinger', 'assets/paddy/venice-16frame-dash.png'); // 16-frame dash-lunge sample replaces the Stinger drawings on this branch
+    // 16-frame dash-lunge. Default is the built-in sample; ?sheet=venice plays the Venice drawings with the same timing.
+    const dashSheet = new URLSearchParams(location.search).get('sheet') === 'venice'
+      ? 'assets/paddy/venice-16frame-venice.png'
+      : 'assets/paddy/venice-16frame-dash.png';
+    this.load.image('paddyDmcStinger', dashSheet);
     this.load.image('paddyDmcTrickster', 'assets/paddy/venice-dmc-trickster.png');
     this.load.image('paddyLungeSlam', 'assets/paddy/venice-lunge-slam.png');
     // Family-friendly enemies (Grumpy Bulldog & Cheeky Possum)
