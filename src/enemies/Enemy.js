@@ -89,6 +89,7 @@ export class Enemy {
     this.cooldown = 400;
     this.lastSerial = -1;
     this.juggles = 0;
+    this.floatLeft = 0;
     this.attackSerial = 0;
     this.attackDodged = false;
     this.attackHit = false;
@@ -155,6 +156,8 @@ export class Enemy {
     }
 
     this.slammed = !!(move.endHang && this.vy > 200);
+    this.floatLeft = (move.highTime || move.label === 'Sky Launcher'
+      || ['Aerial Rave 1', 'Aerial Rave 2', 'Aerial Rave 3'].includes(move.label)) ? 1800 : 0;
     if (this.vy < -180 || wasAir || this.slammed) {
       this.airborne = true;
       this.state = 'air';
@@ -239,9 +242,40 @@ export class Enemy {
 
     if (this.airborne) {
       if (this.spinKO) this.sprite.angle += (this.vx >= 0 ? 1 : -1) * 860 * dt;
-      this.vy += GRAVITY * dt;
-      this.vx *= Math.pow(AIR_DRAG, dt);
-      this.x += this.vx * dt;
+      const P = this.scene.paddy;
+      const preparingStep = P && P.acroPending && P.acroPending.kind === 'enemy' && P.acroPending.target === this;
+      if (preparingStep && !this.defeated) {
+        // Hold the launch beneath Paddy while he gathers himself for Enemy Step.
+        this.vy *= Math.exp(-dt / 0.07);
+        this.vx *= Math.exp(-dt / 0.07);
+        this.x += this.vx * dt;
+      } else if (this.floatLeft > 0 && !this.defeated && !this.slammed) {
+        this.floatLeft -= ms;
+        const c = P && P.combat;
+        if (c && c.state === 'hit' && c.move && c.move.air && !c.move.meteor) {
+          // Keep the juggled enemy alongside Paddy through the longer aerial wind-ups.
+          const targetY = Math.min(WORLD.groundTop, P.sprite.y + 18);
+          const targetX = P.sprite.x + P.facing * 132;
+          const desiredY = Phaser.Math.Clamp((targetY - this.bottom) * 7, -420, 420);
+          const desiredX = Phaser.Math.Clamp((targetX - this.x) * 5, -220, 220);
+          const k = 1 - Math.exp(-dt / 0.10);
+          this.vy += (desiredY - this.vy) * k;
+          this.vx += (desiredX - this.vx) * k;
+        } else {
+          this.vy += GRAVITY * dt;
+          if (this.vy > 35) {
+            // Float gently at the top of the launch, giving Paddy time to follow.
+            this.vy = 35 + (this.vy - 35) * Math.exp(-dt / 0.035);
+            this.vy = Math.min(this.vy, 80);
+          }
+          this.vx *= Math.pow(AIR_DRAG, dt);
+        }
+        this.x += this.vx * dt;
+      } else {
+        this.vy += GRAVITY * dt;
+        this.vx *= Math.pow(AIR_DRAG, dt);
+        this.x += this.vx * dt;
+      }
       this.bottom += this.vy * dt;
 
       if (this.bottom >= WORLD.groundTop) {

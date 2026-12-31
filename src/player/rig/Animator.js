@@ -914,7 +914,9 @@ export class Animator {
     const t = c.elapsed;
     let idx = entry.cuts[entry.cuts.length - 1][1];
     for (const [end, f] of entry.cuts) { if (t < end) { idx = f; break; } }
-    if (idx !== entry.idx) { entry.img.setFrame(entry.prefix + idx); entry.idx = idx; }
+    if (String(entry.img.frame.name) !== entry.prefix + idx || entry.idx !== idx) {
+      entry.img.setFrame(entry.prefix + idx); entry.idx = idx;
+    }
     entry.img.setVisible(true);
     entry.img.setAlpha(1);
     entry.img.setRotation(0);
@@ -1618,7 +1620,57 @@ export class Animator {
       this._vswipe(dt, st, mode);
       this._vact(dt, st, mode);
     }
+    this._settleVisual(dt, st, vcUsed);
     return F;
+  }
+
+  // Ease the last move drawing into the approved idle, walk or air animation.
+  _settleVisual(dt, st, vcUsed) {
+    if (vcUsed) {
+      if (this.returnFade) this.returnFade.setVisible(false);
+      this.returnT = 1;
+      const active = (this.vcImgs || []).find(o => o.img.visible && o.img.alpha > 0.5);
+      if (active) {
+        const im = active.img;
+        this.lastMoveVisual = { tex: im.texture.key, frame: im.frame.name,
+          x: im.x, y: im.y, sx: im.scaleX, sy: im.scaleY,
+          rotation: im.rotation, originX: im.originX, originY: im.originY,
+          px: st.x, py: st.y };
+      }
+      return;
+    }
+    if (this.lastMoveVisual) {
+      const last = this.lastMoveVisual;
+      this.lastMoveVisual = null;
+      if (!this.returnFade) {
+        this.returnFade = this.scene.add.image(0, 0, last.tex, last.frame).setDepth(13).setVisible(false);
+      }
+      if (Math.abs(st.x - last.px) < 80) {
+        this.returnFrom = last;
+        this.returnT = 0;
+        this.returnFade.setTexture(last.tex, last.frame)
+          .setOrigin(last.originX, last.originY)
+          .setScale(last.sx, last.sy).setRotation(last.rotation);
+      }
+    }
+    if (!this.returnFade || !this.returnFrom || this.returnT >= 1) return;
+    // Account for landing: don't drag an airborne pose sideways through the ground.
+    const last = this.returnFrom;
+    this.returnT = Math.min(1, this.returnT + dt / 0.12);
+    if (this.returnT >= 1 || Math.abs(st.x - last.px) > 100) {
+      this.returnFade.setVisible(false);
+      this.returnFrom = null;
+      return;
+    }
+    const w = smooth01(this.returnT);
+    this.rig.root.setAlpha(this.rig.root.alpha * w);
+    for (const o of [this.vg, this.vj, this.vs, ...Object.values(this.va || {}).map(v => v && v.img)]) {
+      if (o && o.visible) o.setAlpha(o.alpha * w);
+    }
+    const x = last.x + (st.x - last.px);
+    const y = last.y + (st.y - last.py) * w;
+    this.returnFade.setPosition(x, y).setRotation(last.rotation * (1 - w))
+      .setAlpha(1 - w).setVisible(true);
   }
 
   _groundBody(dt, st) {

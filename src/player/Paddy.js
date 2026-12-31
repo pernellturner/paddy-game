@@ -404,6 +404,7 @@ export class Paddy {
           body.setVelocityX(this.facing * 65);
           this.scene.onEnemyStep(stepTarget, this.sprite.x, this.sprite.y);
         });
+        this.acroPending.target = stepTarget;
       }
     }
     // 2. Cat Wall Kick: Jump while touching a wall kicks off in a flip!

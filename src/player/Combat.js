@@ -29,6 +29,7 @@ export class Combat {
   }
 
   clear() {
+    this.earlyChargeSwipe = null;
     this.state = null; // null | 'hit' | 'charge'
     this.key = null;
     this.move = null;
@@ -111,7 +112,17 @@ export class Combat {
       if (this.state === 'charge') {
         const stage = this.chargeStage;
         const fullLauncher = this.charge >= 1;
+        const earlySwipe = this.earlyChargeSwipe;
+        this.earlyChargeSwipe = null;
         this.clear();
+        if (onFloor && stage === 0 && !fullLauncher && earlySwipe) {
+          // A moderately long tap still completes the original swipe.
+          this._start('swipe1', now, input);
+          Object.assign(this, earlySwipe);
+          this.startedHold = null;
+          this.holdFrom = null;
+          return;
+        }
         if (onFloor) {
           if (stage >= 3) this._start('megaClaw', now, input);
           else if (stage >= 1) this._start('clawwave', now, input);
@@ -143,6 +154,19 @@ export class Combat {
       const tap = this.pending;
       this.pending = null;
       this._startNext(now, onFloor, input, tap);
+    }
+
+    // Holding the first Swipe gathers into a charge before the normal swipe lands.
+    if (this.state === 'hit' && this.key === 'swipe1' && this.phase === 'windup' && onFloor
+        && input.attackHeld && this.holdFrom !== null && this.startedHold === this.holdFrom
+        && (now - this.holdFrom >= 190 || this.elapsed >= this.initialWindup - 35)) {
+      const saved = { elapsed: this.elapsed, fi: this.fi, fElapsed: this.fElapsed,
+        lastFi: this.lastFi, entryVelocity: this.entryVelocity, serial: this.serial };
+      this.clear();
+      this.earlyChargeSwipe = saved;
+      this.state = 'charge';
+      this.chargeTime = 0;
+      this.chargeStage = 0;
     }
 
     // A sprint Swipe that turns out to be a HOLD becomes the normal charge instead of a lunge.
@@ -259,10 +283,13 @@ export class Combat {
     // All forward attack travel begins after the planted anticipation.
     const initialWindup = this.move.frames[0].phase === 'windup' ? this.move.frames[0].duration : 0;
     this.initialWindup = initialWindup;
+    this.startedHold = input.attackHeld && !this.carryChain ? this.holdFrom : null;
     this.entryVelocity = body.velocity.x;
     this.lungeFrom = initialWindup;
-    if (this.key === 'roundtrip') this.lungeFrom = initialWindup + 120;
     this.lungeDur = this.move.mega ? 310 : Math.max(160, (this.move.frames[1]?.duration || 120) + 40);
+    // Close the gap during the opening spin so the contact frame lands the hit.
+    if (this.key === 'roundtrip') this.lungeDur = 120;
+
     if (this.move.air) {
       this.hanging = this.hangs < COMBO.maxHangs;
       if (this.hanging) {

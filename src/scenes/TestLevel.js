@@ -89,7 +89,7 @@ export class TestLevel extends Phaser.Scene {
       if (e.sprite.depth !== 8) e.sprite.setDepth(8);
     }
     const a = this.paddy.anim;
-    const layers = [this.paddy.view, a.rig.root, a.vg, a.vj, a.vs,
+    const layers = [this.paddy.view, a.rig.root, a.vg, a.vj, a.vs, a.returnFade,
       ...(a.vcImgs || []).map((o) => o.img),
       ...Object.values(a.va || {}).map((o) => o.img)];
     for (const o of layers) {
