@@ -52,7 +52,7 @@ export function slashArc(scene, x, y, dir, arc) {
         tail: 0.88,
         fade: 0,
         grow: 1.09,
-        duration: arc.double ? 195 : 155,
+        duration: arc.double ? 330 : 270,
         ease: 'Quad.easeOut',
         onUpdate: draw,
         onComplete: () => g.destroy(),

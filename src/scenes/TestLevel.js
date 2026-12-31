@@ -444,9 +444,9 @@ export class TestLevel extends Phaser.Scene {
       gfx,
       x,
       y: y - 52,
-      vx: dir * 640,
+      vx: dir * 420,
       dir,
-      life: 0.78,
+      life: 1.2,
       dustT: 0,
       serial: 90000 + Math.floor(this.clock),
       hitIds: new Set(),
@@ -511,7 +511,7 @@ export class TestLevel extends Phaser.Scene {
     for (const e of this.enemies) {
       if (!e.alive || e.airborne || e.state === 'ko' || e.state === 'gone') continue;
       const dx = e.x - px;
-      const minGap = 96;
+      const minGap = 146;
       if (Math.abs(dx) < minGap) {
         const pushDir = (P.combat.active ? P.facing : (Math.sign(dx) || P.facing || 1));
         let nextEx = Phaser.Math.Clamp(px + pushDir * minGap, 50, WORLD.width - 50);

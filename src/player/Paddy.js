@@ -433,7 +433,15 @@ export class Paddy {
     if (!dodge.active) combat.update(time, dt, input, onFloor);
     // Crisp stop when a ground move finishes with no stick input (zero idle glide!)
     if (wasCombatActive && !combat.active && onFloor && input.moveX === 0) {
-      body.setVelocityX(0);
+      this.settleUntil = time + 160; // ease the leftover momentum out instead of a hard stop
+    }
+    if (this.settleUntil && time < this.settleUntil && onFloor && input.moveX === 0 && !combat.active) {
+      body.setVelocityX(body.velocity.x * Math.pow(0.002, dt / 0.16));
+      if (Math.abs(body.velocity.x) < 4) body.setVelocityX(0);
+    }
+    // Blend walk/run into an attack: bleed speed off smoothly across the wind-up.
+    if (combat.active && combat.state === 'hit' && combat.windupEase && combat.phase === 'windup' && onFloor) {
+      body.setVelocityX(body.velocity.x * Math.pow(0.02, dt / 0.22));
     }
 
     const wantCrouch = onFloor && input.crouch && !wantsJump && !combat.active && !dodge.active;
@@ -616,7 +624,9 @@ export class Paddy {
       wallSlide: !!this.wallSlide,
       wallDir: this.wallDir || this.lastWallDir || 0,
       wallKickT: this.wallKickAt > 0 ? (now - this.wallKickAt) / 1000 : -1,
+      airHikeT: this.airHikeAt > 0 ? (now - this.airHikeAt) / 1000 : -1,
       enemyStepT: this.enemyStepAt > 0 ? (now - this.enemyStepAt) / 1000 : -1,
+      landSquash: (now < this.squashUntil && this.squashDuration > 0) ? this.squashAmount * Math.sin(Math.max(0, Math.min(1, 1 - (this.squashUntil - now) / this.squashDuration)) * Math.PI) : 0,
       snapTurn: this.dodge.active || c.state === 'hit' || this.wallSlide,
     });
   }

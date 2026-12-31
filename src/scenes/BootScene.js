@@ -27,30 +27,30 @@ export class BootScene extends Phaser.Scene {
     this.load.image('paddyVeniceAir', 'assets/paddy/venice-airswipe.png');
     this.load.image('paddyVeniceSlam', 'assets/paddy/venice-spinslam.png');
     // 5 new 8-frame Dead Cells-style Venice combo sheets (480x330 cells, scale 0.375)
-    this.load.image('paddyComboSwipe', 'assets/paddy/venice-combo-pawswipe.png');
-    this.load.image('paddyComboRake', 'assets/paddy/venice-combo-risingrake.png');
-    this.load.image('paddyComboPounce', 'assets/paddy/venice-combo-pounce.png');
+    this.load.image('paddyComboSwipe', 'assets/paddy/venice-combo-pawswipe-ib.png');
+    this.load.image('paddyComboRake', 'assets/paddy/venice-combo-risingrake-ib.png');
+    this.load.image('paddyComboPounce', 'assets/paddy/venice-combo-pounce-ib.png');
     this.load.image('paddyComboAir', 'assets/paddy/venice-combo-airslash.png');
     this.load.image('paddyComboSlam', 'assets/paddy/venice-combo-spinslam.png');
     // 5 new 8-frame power & cat-acrobatics Venice sheets (480x330 cells, scale 0.375)
     this.load.image('paddyPowerCharge', 'assets/paddy/venice-power-charge.png');
-    this.load.image('paddyPowerStrike', 'assets/paddy/venice-power-strike.png');
+    this.load.image('paddyPowerStrike', 'assets/paddy/venice-power-strike-ib.png');
     this.load.image('paddyTailFlip', 'assets/paddy/venice-tailwhip-flip.png');
-    this.load.image('paddyZoomies', 'assets/paddy/venice-zoomies-dash.png');
-    this.load.image('paddyBackspring', 'assets/paddy/venice-backspring-dodge.png');
+    this.load.image('paddyZoomies', 'assets/paddy/venice-zoomies-dash-ib.png');
+    this.load.image('paddyBackspring', 'assets/paddy/venice-backspring-dodge-ib.png');
     // 4K Venice DMC dash-attack sheets, sliced at 0.194 onto the same 480x330 cells
-    this.load.image('paddyDmcStinger', 'assets/paddy/venice-dmc-stinger.png');
-    this.load.image('paddyDmcTrickster', 'assets/paddy/venice-dmc-trickster.png');
-    this.load.image('paddyLungeSlam', 'assets/paddy/venice-lunge-slam.png');
+    this.load.image('paddyDmcStinger', 'assets/paddy/venice-dmc-stinger-ib.png');
+    this.load.image('paddyDmcTrickster', 'assets/paddy/venice-dmc-trickster-ib.png');
+    this.load.image('paddyLungeSlam', 'assets/paddy/venice-lunge-slam-ib.png');
     // DMC combo expansion sheets (3 Venice + 3 built-in, all 480x330 cells, footY=285)
-    this.load.image('paddyDmcMillion', 'assets/paddy/venice-dmc-million.png');
-    this.load.image('paddyDmcHighTime', 'assets/paddy/venice-dmc-hightime.png');
-    this.load.image('paddyDmcAirHike', 'assets/paddy/venice-dmc-airhike.png');
-    this.load.image('paddyDmcAerialRave', 'assets/paddy/venice-dmc-aerialrave.png');
-    this.load.image('paddyDmcMeteor', 'assets/paddy/venice-dmc-meteor.png');
-    this.load.image('paddyDmcRoundTrip', 'assets/paddy/venice-dmc-roundtrip.png');
-    this.load.image('paddyDmcClawWave', 'assets/paddy/venice-dmc-clawwave.png');
-    this.load.image('paddyDmcAcrobat', 'assets/paddy/venice-dmc-acrobat.png');
+    this.load.image('paddyDmcMillion', 'assets/paddy/venice-dmc-million-ib.png');
+    this.load.image('paddyDmcHighTime', 'assets/paddy/venice-dmc-hightime-ib.png');
+    this.load.image('paddyDmcAirHike', 'assets/paddy/venice-dmc-airhike-ib.png');
+    this.load.image('paddyDmcAerialRave', 'assets/paddy/venice-dmc-aerialrave-ib.png');
+    this.load.image('paddyDmcMeteor', 'assets/paddy/venice-dmc-meteor-ib.png');
+    this.load.image('paddyDmcRoundTrip', 'assets/paddy/venice-dmc-roundtrip-ib.png');
+    this.load.image('paddyDmcClawWave', 'assets/paddy/venice-dmc-clawwave-ib.png');
+    this.load.image('paddyDmcAcrobat', 'assets/paddy/venice-dmc-acrobat-ib.png');
     // Family-friendly enemies (Grumpy Bulldog & Cheeky Possum)
     const enemyActs = ['idle', 'wind', 'atk', 'hurt', 'air', 'ko'];
     for (const [kind, dir] of [['bulldog', 'bulldog'], ['possum', 'possum']]) {

@@ -124,7 +124,7 @@ export class Combat {
     if (this.state === 'charge') this.pending = null;
 
     // High Time DMC follow-up: holding or tapping Jump springs Paddy right up after the launched enemy!
-    if (this.state === 'hit' && this.key === 'hightime' && this.elapsed >= 155 && this.elapsed <= 360
+    if (this.state === 'hit' && this.key === 'hightime' && this.elapsed >= 300 && this.elapsed <= 720
       && (input.jumpHeld || this.p.wantsFollowUpJump)) {
       this.p.wantsFollowUpJump = false;
       this.p.jumpBufferUntil = 0;
@@ -266,7 +266,7 @@ export class Combat {
       }
       body.setVelocityX(body.velocity.x * 0.35 + this.p.facing * 85);
     } else {
-      if (!this.move.lungeSlam) body.setVelocityX(body.velocity.x * (this.carryChain ? 0.8 : 0.55));
+      this.windupEase = !this.move.lungeSlam;
       if (this.move.lunge || this.move.zigzag) dust(this.scene, this.p.sprite.x, this.p.sprite.y, this.p.facing, this.move.heavy ? 7 : 4);
     }
     if (this.move.lungeSlam) {
@@ -378,24 +378,24 @@ export class Combat {
     const entry = Math.max(0, this.entryVx || 0);
     let v;
     const dmc = !!this.move.dmc;
-    const tCoil = dmc ? 45 : 55;
-    const tSlam = dmc ? 245 : 255;
-    const tSkid = dmc ? 340 : 345;
+    const tCoil = dmc ? 103 : 126;
+    const tSlam = dmc ? 563 : 586;
+    const tSkid = dmc ? 682 : 698;
     if (t < tCoil) {
       v = entry * (1 - 0.45 * sm(t / tCoil)) + 60;
     } else if (t < tSlam) {
       const u = (t - tCoil) / (tSlam - tCoil);
-      const top = dmc ? 1420 : 1180;
-      const low = 560;
+      const top = dmc ? 780 : 650;
+      const low = 310;
       // fast launch, easing off toward the slam
       v = top - (top - low) * (1 - Math.pow(1 - u, 1.6)) * 0.55;
       v = Math.max(v, entry);
     } else if (t < tSkid) {
       const u = (t - tSlam) / (tSkid - tSlam);
-      v = 560 - 230 * sm(u);
+      v = 310 - 130 * sm(u);
     } else {
       if (this.skidFrom === null) this.skidFrom = body.velocity.x * this.p.facing;
-      const u = (t - tSkid) / 220;
+      const u = (t - tSkid) / 440;
       v = this.skidFrom * (1 - sm(u)) + 40 * sm(u);
     }
     // Close in on an enemy ahead: ease the drive down so the downward cleave lands
@@ -409,12 +409,12 @@ export class Combat {
         if (ahead > -70 && ahead < 64) {
           // gentle near the edge, firm only when he's right on top of the enemy
           const k = Math.max(0.5, Math.min(1, (ahead - 6) / 58));
-          v = Math.min(v, Math.max(420, v * k));
+          v = Math.min(v, Math.max(230, v * k));
         }
       }
     }
     // connected: keep gliding slightly through on the slide-through, then settle
-    if (this.slamSlow) v *= (this.move.dmc ? (t < 410 ? 0.62 : 0.4) : 0.35);
+    if (this.slamSlow) v *= (this.move.dmc ? (t < 820 ? 0.62 : 0.4) : 0.35);
     body.setVelocityX(v * this.p.facing);
   }
 
