@@ -49,6 +49,8 @@ export class BootScene extends Phaser.Scene {
     this.load.image('paddyDmcAerialRave', 'assets/paddy/venice-dmc-aerialrave.png');
     this.load.image('paddyDmcMeteor', 'assets/paddy/venice-dmc-meteor.png');
     this.load.image('paddyDmcRoundTrip', 'assets/paddy/venice-dmc-roundtrip.png');
+    this.load.image('paddyDmcClawWave', 'assets/paddy/venice-dmc-clawwave.png');
+    this.load.image('paddyDmcAcrobat', 'assets/paddy/venice-dmc-acrobat.png');
     // Family-friendly enemies (Grumpy Bulldog & Cheeky Possum)
     const enemyActs = ['idle', 'wind', 'atk', 'hurt', 'air', 'ko'];
     for (const [kind, dir] of [['bulldog', 'bulldog'], ['possum', 'possum']]) {

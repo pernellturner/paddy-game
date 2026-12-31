@@ -288,12 +288,12 @@ const VCOMBO = {
       cuts: [[42, 0], [85, 1], [112, 2], [142, 3], [188, 4], [234, 5], [278, 6], [99999, 7]],
     },
     air1: {
-      tex: 'paddyDmcAerialRave', prefix: 'da',
-      cuts: [[44, 0], [112, 1], [99999, 7]],
+      tex: 'paddyDmcAerialRave', prefix: 'da', frames: 12,
+      cuts: [[44, 0], [102, 1], [99999, 2]],
     },
     air2: {
-      tex: 'paddyDmcAerialRave', prefix: 'da',
-      cuts: [[44, 2], [114, 3], [99999, 7]],
+      tex: 'paddyDmcAerialRave', prefix: 'da', frames: 12,
+      cuts: [[44, 3], [104, 4], [99999, 5]],
     },
     tailflip: {
       tex: 'paddyTailFlip', prefix: 'ct',
@@ -336,21 +336,29 @@ const VCOMBO = {
     },
     hightime: {
       tex: 'paddyDmcHighTime', prefix: 'dh',
-      // f0 crouch -> f1 rising swipe -> f2 full uppercut -> f3 spring up -> f4 airborne -> f5-7 land & settle
-      cuts: [[50, 0], [95, 1], [150, 2], [205, 3], [260, 4], [305, 5], [350, 6], [99999, 7]],
+      // deliberate 85ms crouch coil (f0) -> rising swipe (f1) -> full uppercut (f2) -> spring up (f3-4) -> land & settle (f5-7)
+      cuts: [[85, 0], [130, 1], [185, 2], [240, 3], [295, 4], [340, 5], [385, 6], [99999, 7]],
     },
     roundtrip: {
-      tex: 'paddyDmcRoundTrip', prefix: 'dr',
-      // f0 crouch -> f1 kick up -> f2 handstand whirl -> f3 cartwheel whirl -> f4 whirl -> f5 land dust -> f6-7 ready
-      cuts: [[55, 0], [100, 1], [155, 2], [215, 3], [280, 4], [340, 5], [390, 6], [99999, 7]],
+      tex: 'paddyDmcRoundTrip', prefix: 'dr', frames: 10,
+      // genuine continuous double-rotation front-paw cartwheel:
+      // f0 crouch -> f1 45° kick-up -> f2 vertical handstand #1 -> f3 past-vertical -> f4 low horizontal spin
+      // -> f5 2nd upside-down handstand -> f6 whipping cartwheel over top -> f7 dust landing -> f8 settle
+      cuts: [[50, 0], [98, 1], [148, 2], [198, 3], [248, 4], [302, 5], [358, 6], [420, 7], [99999, 8]],
+    },
+    clawwave: {
+      tex: 'paddyDmcClawWave', prefix: 'dw',
+      // f0 crouch sparks -> f1 rear up -> f2 peak golden glow -> f3 explosive crescent throw
+      // -> f4 sweeping follow-through -> f5 recoil -> f6 rise -> f7 cool ready stance
+      cuts: [[48, 0], [92, 1], [135, 2], [210, 3], [275, 4], [335, 5], [385, 6], [99999, 7]],
     },
     air3_rave: {
-      tex: 'paddyDmcAerialRave', prefix: 'da',
-      cuts: [[46, 4], [115, 5], [99999, 7]],
+      tex: 'paddyDmcAerialRave', prefix: 'da', frames: 12,
+      cuts: [[48, 6], [112, 7], [99999, 8]],
     },
     air4_rave: {
-      tex: 'paddyDmcAerialRave', prefix: 'da',
-      cuts: [[48, 4], [135, 6], [99999, 7]],
+      tex: 'paddyDmcAerialRave', prefix: 'da', frames: 12,
+      cuts: [[48, 9], [138, 10], [99999, 11]],
     },
     meteor: {
       tex: 'paddyDmcMeteor', prefix: 'dp',
@@ -663,7 +671,8 @@ export class Animator {
       if (!scene.textures.exists(spec.tex)) continue;
       if (!made[spec.tex]) {
         const tex = scene.textures.get(spec.tex);
-        for (let i = 0; i < VCOMBO.frames; i++) {
+        const fCount = spec.frames || VCOMBO.frames;
+        for (let i = 0; i < fCount; i++) {
           const k = spec.prefix + i;
           if (!tex.has(k)) tex.add(k, 0, i * VCOMBO.cellW, 0, VCOMBO.cellW, VCOMBO.cellH);
         }
@@ -717,7 +726,21 @@ export class Animator {
       this.vcAirHike = { img, prefix: 'ah', idx: -1 };
       made.paddyDmcAirHike = this.vcAirHike;
     }
-        this.vcImgs = Object.values(made);
+        // Cat Acrobatics sheet: Wall Kick (0-3) + Enemy Step bounce flip (4-7)
+    this.vcAcro = null;
+    if (scene.textures.exists('paddyDmcAcrobat')) {
+      const tex = scene.textures.get('paddyDmcAcrobat');
+      for (let i = 0; i < 8; i++) {
+        if (!tex.has('ac' + i)) tex.add('ac' + i, 0, i * VCOMBO.cellW, 0, VCOMBO.cellW, VCOMBO.cellH);
+      }
+      const img = scene.add.image(0, 0, 'paddyDmcAcrobat', 'ac0');
+      img.setOrigin(VCOMBO.footX / VCOMBO.cellW, VCOMBO.footY / VCOMBO.cellH);
+      img.setDepth(10.45);
+      img.setVisible(false);
+      this.vcAcro = { img, prefix: 'ac', idx: -1 };
+      made.paddyDmcAcrobat = this.vcAcro;
+    }
+    this.vcImgs = Object.values(made);
     this.vcOn = false;
   }
 
@@ -766,6 +789,33 @@ export class Animator {
       this._vaHide();
       this.vcOn = true;
       return true;
+    }
+
+    // 2b. Cat Wall Cling, Wall Kick & Enemy Step acrobatics!
+    if (!st.onFloor && !mode.startsWith('act:') && mode !== 'roll' && this.vcAcro) {
+      let acroIdx = -1;
+      if (st.wallSlide) {
+        acroIdx = 0; // clinging paws against wall
+      } else if (st.wallKickT >= 0 && st.wallKickT < 0.34) {
+        const u = Math.min(0.999, st.wallKickT / 0.34);
+        acroIdx = 1 + Math.floor(u * 3); // frames 1 -> 2 -> 3
+      } else if (st.enemyStepT >= 0 && st.enemyStepT < 0.38) {
+        const u = Math.min(0.999, st.enemyStepT / 0.38);
+        acroIdx = 4 + Math.floor(u * 4); // frames 4 -> 5 -> 6 -> 7
+      }
+      if (acroIdx >= 0) {
+        for (const o of this.vcImgs) if (o.img !== this.vcAcro.img) o.img.setVisible(false);
+        if (acroIdx !== this.vcAcro.idx) { this.vcAcro.img.setFrame('ac' + acroIdx); this.vcAcro.idx = acroIdx; }
+        this.vcAcro.img.setVisible(true).setAlpha(1).setRotation(0).setPosition(st.x, st.y).setScale(rig.root.scaleX, rig.root.scaleY);
+        rig.ghostSource = this.vcAcro.img;
+        rig.root.setAlpha(0);
+        if (this.vg) this.vg.setAlpha(0);
+        if (this.vj) this.vj.setVisible(false);
+        if (this.vs) this.vs.setVisible(false);
+        this._vaHide();
+        this.vcOn = true;
+        return true;
+      }
     }
 
     // 3. DMC Air Hike double-jump glow-ring flip

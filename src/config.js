@@ -30,6 +30,11 @@ export const PLATFORMS = [
   { x: 2500, y: 200, w: 200, h: 22 },
 ];
 
+// Solid walls / tall blocks for Cat Wall Kick!
+export const WALLS = [
+  { x: 1745, y: 150, w: 46, h: 200 },
+];
+
 export const MOVE = {
   speed: 350,
   // Ground acceleration is "soft start, firm middle": it begins at startAccel,
@@ -98,10 +103,10 @@ export const MOVE = {
 
 
 export const CAMERA = {
-  smoothTime: 0.15,    // seconds for the camera to settle onto its target
+  smoothTime: 0.18,    // seconds for the camera to settle onto its target
   lookAhead: 85,       // px the view leads in the running direction
   lookAheadTime: 0.30, // seconds for the lead to ease in and out
-  deadZone: 22,        // px Paddy can move before the camera starts to follow
+  deadZone: 28,        // px Paddy can move before the camera starts to follow
 };
 
 export const TOUCH = {
@@ -436,7 +441,7 @@ export const MOVES = {
     knock: { x: 300, y: -210 },
     airKnock: { x: 220, y: -280 },
     hitStop: 95, shake: 0.010, shakeTime: 130, style: 24, pitch: 0.82, heavy: true, speedLines: true,
-    windowOpen: 195, cancelAt: 235, next: 'swipe1',
+    windowOpen: 195, cancelAt: 235, next: 'swipe1', branch: 'clawwave',
   },
   // Pull down + Swipe on ground (or short hold release): HIGH TIME launcher!
   // Knocks enemy straight up; hold or tap Jump in the window to spring up with them!
@@ -444,9 +449,9 @@ export const MOVES = {
     label: 'High Time',
     highTime: true,
     frames: [
-      G('k_jump_00', 55, 'windup', { sx: 1.14, sy: 0.84 }),
+      G('k_jump_00', 85, 'windup', { sx: 1.16, sy: 0.82 }),
       G('k_jump_02', 95, 'strike', { sx: 0.92, sy: 1.16 }),
-      G('k_jump_03', 250, 'recover'),
+      G('k_jump_03', 260, 'recover'),
     ],
     lunge: 28,
     hitbox: { x: -6, y: -165, w: 144, h: 165 },
@@ -462,21 +467,40 @@ export const MOVES = {
     label: 'Tail Round Trip',
     multi: true,
     frames: [
-      G('k_spin_01', 55, 'windup', { sx: 1.10, sy: 0.88 }),
-      G('k_spin_02', 95, 'strike', {
-        hit: { knock: { x: 55, y: -120 }, airKnock: { x: 40, y: -320 }, hitStop: 48 } }),
-      G('k_spin_03', 35, 'recover'),
-      G('k_spin_04', 95, 'strike', {
-        hit: { knock: { x: 140, y: -420 }, airKnock: { x: 95, y: -440 }, hitStop: 76, heavy: true } }),
-      G('kt_swipe_g_04', 155, 'recover'),
+      G('k_spin_01', 50, 'windup', { sx: 1.10, sy: 0.88 }),
+      G('k_spin_02', 110, 'strike', {
+        hit: { knock: { x: 48, y: -140 }, airKnock: { x: 35, y: -320 }, hitStop: 44 } }),
+      G('k_spin_03', 45, 'recover'),
+      G('k_spin_04', 120, 'strike', {
+        hit: { knock: { x: 145, y: -430 }, airKnock: { x: 95, y: -440 }, hitStop: 74, heavy: true } }),
+      G('kt_swipe_g_04', 165, 'recover'),
     ],
-    lunge: 64,
-    hitbox: { x: -90, y: -122, w: 220, h: 122 },
-    arc: { x: 8, y: -54, rx: 98, ry: 68, from: -210, to: 155, width: 28, color: 0xffffff, mid: 0xffe688, glow: 0xffbc3b },
-    knock: { x: 140, y: -380 },
+    lunge: 72,
+    hitbox: { x: -95, y: -128, w: 230, h: 128 },
+    arc: { x: 8, y: -56, rx: 102, ry: 72, from: -210, to: 155, width: 28, color: 0xffffff, mid: 0xffe688, glow: 0xffbc3b },
+    knock: { x: 145, y: -410 },
     airKnock: { x: 95, y: -420 },
-    hitStop: 68, shake: 0.007, shakeTime: 90, style: 22, pitch: 1.18, speedLines: true,
-    windowOpen: 295, cancelAt: 335, next: 'swipe3', branch: 'zoomies',
+    hitStop: 68, shake: 0.007, shakeTime: 90, style: 24, pitch: 1.18, speedLines: true,
+    windowOpen: 335, cancelAt: 375, next: 'swipe3', branch: 'zoomies',
+  },
+  // Claw Wave (DMC "Drive"): pause then tap after Million Finisher, OR release a medium (~0.6s) ground Swipe hold!
+  // Sends a glowing golden crescent wave skimming along the ground hitting enemies at range.
+  clawwave: {
+    label: 'Claw Wave',
+    clawWave: true,
+    frames: [
+      G('k_jump_00', 135, 'windup', { sx: 1.12, sy: 0.86 }),
+      G('kt_swipe_g_03', 90, 'strike', { sx: 1.18, sy: 0.88 }),
+      G('kt_swipe_g_04', 210, 'recover'),
+    ],
+    lunge: 32,
+    lungeOnStrike: true,
+    hitbox: { x: 10, y: -120, w: 148, h: 118 },
+    arc: { x: 34, y: -52, rx: 118, ry: 88, from: -115, to: 65, width: 30, color: 0xffffff, mid: 0xffe688, glow: 0xffb336, double: true },
+    knock: { x: 220, y: -230 },
+    airKnock: { x: 180, y: -280 },
+    hitStop: 72, shake: 0.008, shakeTime: 110, style: 26, pitch: 0.88, heavy: true, speedLines: true,
+    windowOpen: 245, cancelAt: 285, next: 'swipe1',
   },
   // Aerial Rave 1-4: 4-hit mid-air claw combo, always airborne, keeping juggled enemies floating!
   air1: {
@@ -484,8 +508,8 @@ export const MOVES = {
     air: true,
     frames: [
       G('kt_swipe_a_00', 44, 'windup', { angle: -6, sx: 1.06, sy: 0.94 }),
-      G('kt_swipe_a_03', 52, 'strike', { angle: 6, sx: 1.12, sy: 0.91 }),
-      G('kt_swipe_a_04', 115, 'recover', { angle: 2 }),
+      G('kt_swipe_a_03', 58, 'strike', { angle: 6, sx: 1.12, sy: 0.91 }),
+      G('kt_swipe_a_04', 120, 'recover', { angle: 2 }),
     ],
     hitbox: { x: -4, y: -126, w: 156, h: 132 },
     arc: { x: 32, y: -48, rx: 88, ry: 64, from: -85, to: 52, width: 24, color: 0xffffff, mid: 0xffe688, glow: 0xffbc3b },

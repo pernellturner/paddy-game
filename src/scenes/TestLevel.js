@@ -1,10 +1,10 @@
-import { GAME, WORLD, PLATFORMS, MOVE, CAMERA, COMBO } from '../config.js';
+import { GAME, WORLD, PLATFORMS, WALLS, MOVE, CAMERA, COMBO } from '../config.js';
 import { PracticeTarget, overlaps } from '../targets/PracticeTarget.js';
 import { Enemy } from '../enemies/Enemy.js';
 import { Paddy } from '../player/Paddy.js';
 import { InputState, hookKeyboard, mountTouchControls, gaitFromStick } from '../input/TouchControls.js';
 import { Sfx, thump, chime , megaBoom } from '../audio/Sfx.js';
-import { hitSpark, dust, dodgeFlash , megaClawFx } from '../fx/HitFx.js';
+import { hitSpark, dust, dodgeFlash, megaClawFx, shockwave } from '../fx/HitFx.js';
 import { StyleMeter } from '../ui/StyleMeter.js';
 
 export class TestLevel extends Phaser.Scene {
@@ -37,6 +37,8 @@ export class TestLevel extends Phaser.Scene {
     }
 
     this.physics.add.collider(this.paddy.sprite, this.ground);
+    this.physics.add.collider(this.paddy.sprite, this.walls);
+    this.projectiles = [];
     this.physics.add.collider(
       this.paddy.sprite,
       this.platforms,
@@ -197,6 +199,7 @@ export class TestLevel extends Phaser.Scene {
   _buildGroundAndPlatforms() {
     this.ground = this.physics.add.staticGroup();
     this.platforms = this.physics.add.staticGroup();
+    this.walls = this.physics.add.staticGroup();
 
     const ground = this.add.rectangle(
       WORLD.width / 2,
@@ -228,6 +231,16 @@ export class TestLevel extends Phaser.Scene {
       plat.setStrokeStyle(2, 0x4e7530);
       this.physics.add.existing(plat, true);
       this.platforms.add(plat);
+    }
+    this.wallRects = [];
+    for (const w of WALLS) {
+      const wall = this.add.rectangle(w.x + w.w / 2, w.y + w.h / 2, w.w, w.h, 0x7d8a7e).setDepth(3);
+      wall.setStrokeStyle(3, 0x4e5b50);
+      // Grassy cap on top of the stone pillar so it fits the family-friendly meadow look
+      this.add.rectangle(w.x + w.w / 2, w.y + 6, w.w + 4, 12, 0x7aa44e).setStrokeStyle(2, 0x4e7530).setDepth(3.1);
+      this.physics.add.existing(wall, true);
+      this.walls.add(wall);
+      this.wallRects.push(w);
     }
   }
 
@@ -363,6 +376,159 @@ export class TestLevel extends Phaser.Scene {
     }
   }
 
+  /** Returns -1 if touching a wall on Paddy's left, +1 if on Paddy's right, else 0. */
+  touchingWallDir(sprite) {
+    const b = sprite.body;
+    const px = sprite.x;
+    const py = sprite.y;
+    for (const w of (this.wallRects || [])) {
+      if (py <= w.y + 10 || py - 70 >= w.y + w.h) continue;
+      if (b.blocked.right || (px <= w.x + 8 && Math.abs((b.right) - w.x) <= 14)) return 1;
+      if (b.blocked.left || (px >= w.x + w.w - 8 && Math.abs((b.left) - (w.x + w.w)) <= 14)) return -1;
+    }
+    return 0;
+  }
+
+  /** Find a living enemy close beneath/beside Paddy for DMC Enemy Step. */
+  findEnemyStepTarget(px, py) {
+    let best = null;
+    let bestD = 9999;
+    for (const e of [...this.enemies, ...this.targets]) {
+      const tb = e.getBounds && e.getBounds();
+      if (!tb) continue;
+      const dx = Math.abs(px - (tb.x + tb.w / 2));
+      const inY = py >= tb.y - 52 && (py - 85) <= tb.y + tb.h + 18;
+      if (dx <= 76 && inY && dx < bestD) {
+        best = e;
+        bestD = dx;
+      }
+    }
+    return best;
+  }
+
+  onEnemyStep(target, px, py) {
+    // Gentle springy boop on the enemy so it hovers right below Paddy for follow-up Aerial Rave!
+    if (target.airborne !== undefined) {
+      target.vy = target.airborne ? -255 : 0;
+    }
+    // Golden spring ring beneath Paddy's paws
+    const ring = this.add.ellipse(px, py - 6, 58, 16, 0xffe87a, 0.72).setDepth(11.5);
+    ring.setStrokeStyle(3, 0xffffff, 0.9);
+    this.tweens.add({ targets: ring, scaleX: 1.9, scaleY: 1.5, alpha: 0, duration: 240, onComplete: () => ring.destroy() });
+    chime();
+    this.meter.addHit(this.clock, 'enemy_step', 18, true);
+  }
+
+  onWallKick(px, py) {
+    const ring = this.add.ellipse(px, py - 24, 34, 48, 0xffe89a, 0.55).setDepth(11.5);
+    this.tweens.add({ targets: ring, scaleX: 1.8, scaleY: 1.5, alpha: 0, duration: 220, onComplete: () => ring.destroy() });
+    chime();
+  }
+
+  /** Spawn a glowing golden crescent Claw Wave (DMC "Drive") skimming along the ground! */
+  spawnClawWave(x, y, dir) {
+    const gfx = this.add.graphics().setDepth(11.8);
+    const drawWave = (g, s = 1) => {
+      g.clear();
+      // Outer golden glow crescent
+      g.lineStyle(18 * s, 0xffae24, 0.45);
+      g.beginPath();
+      g.arc(0, 0, 56 * s, -Math.PI * 0.48, Math.PI * 0.48, false);
+      g.strokePath();
+      // Bright yellow core crescent
+      g.lineStyle(10 * s, 0xffe87a, 0.92);
+      g.beginPath();
+      g.arc(4 * s, 0, 52 * s, -Math.PI * 0.45, Math.PI * 0.45, false);
+      g.strokePath();
+      // Crisp white leading edge
+      g.lineStyle(4 * s, 0xffffff, 1);
+      g.beginPath();
+      g.arc(9 * s, 0, 48 * s, -Math.PI * 0.40, Math.PI * 0.40, false);
+      g.strokePath();
+    };
+    drawWave(gfx, 1);
+    gfx.setPosition(x, y - 52);
+    gfx.setScale(dir, 1);
+    shockwave(this, x, y);
+    this.projectiles.push({
+      gfx,
+      x,
+      y: y - 52,
+      vx: dir * 640,
+      dir,
+      life: 0.78,
+      dustT: 0,
+      serial: 90000 + Math.floor(this.clock),
+      hitIds: new Set(),
+    });
+  }
+
+  _updateProjectiles(dt) {
+    const move = {
+      knock: { x: 210, y: -260 },
+      airKnock: { x: 160, y: -320 },
+      hitStop: 72,
+      shake: 0.008,
+      shakeTime: 110,
+      heavy: true,
+      style: 26,
+    };
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.gfx.setPosition(p.x, p.y);
+      p.dustT -= dt;
+      if (p.dustT <= 0) {
+        p.dustT = 0.045;
+        dust(this, p.x - p.dir * 16, WORLD.groundTop, -p.dir, 2, 0xffe49e);
+      }
+      const hb = { x: p.x - 42, y: p.y - 54, w: 84, h: 108 };
+      for (const target of [...this.targets, ...this.enemies]) {
+        if (p.hitIds.has(target)) continue;
+        const tb = target.getBounds && target.getBounds();
+        if (!tb || !overlaps(hb, tb)) continue;
+        const res = target.hit(p.serial, move, p.dir);
+        if (!res) continue;
+        p.hitIds.add(target);
+        hitSpark(this, p.x, p.y, p.dir, true, -18);
+        thump(true);
+        this.meter.addHit(this.clock, 'clawwave_proj', 26, res.airborne);
+        const rank = this.meter.rank();
+        if (rank > this._lastRank) chime();
+        this._lastRank = rank;
+        this._hitStopLeft = Math.max(this._hitStopLeft, 68);
+        this._frozenTargets.push(target);
+        this.physics.world.pause();
+        this._camKickX = p.dir * 6.5;
+        this.cameras.main.shake(100, 0.006);
+      }
+      if (p.life < 0.18) p.gfx.setAlpha(Math.max(0, p.life / 0.18));
+      if (p.life <= 0) {
+        p.gfx.destroy();
+        this.projectiles.splice(i, 1);
+      }
+    }
+  }
+
+  /** Soft separation so grounded enemies don't clip directly into Paddy and hide his strikes. */
+  _separateEnemies(dt) {
+    const P = this.paddy;
+    if (P.dodge.active || !P.combat.active) return;
+    if (P.combat.move && (P.combat.move.lungeSlam || P.combat.move.mega || P.combat.move.zigzag)) return;
+    const px = P.sprite.x;
+    if (!P.sprite.body.onFloor()) return;
+    for (const e of this.enemies) {
+      if (!e.alive || e.airborne || e.state === 'ko' || e.state === 'gone') continue;
+      const dx = e.x - px;
+      const minGap = 44;
+      if (Math.abs(dx) < minGap) {
+        const pushDir = P.facing || Math.sign(dx) || 1;
+        e.x += pushDir * Math.min(2.2, (minGap - Math.abs(dx)) * Math.min(1, dt * 14));
+      }
+    }
+  }
+
   _drawHitbox() {
     if (!this._hitboxGfx) return;
     this._hitboxGfx.clear();
@@ -408,6 +574,8 @@ export class TestLevel extends Phaser.Scene {
     const px = this.paddy.sprite.x;
     for (const e of this.enemies) e.update(dt, px, this._autoEnemyAI);
     this._resolveHits();
+    this._updateProjectiles(dt);
+    this._separateEnemies(dt);
     this._resolveEnemyAttacks();
     this.meter.update(this.clock, dt);
     this._drawHitbox();

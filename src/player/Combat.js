@@ -114,7 +114,7 @@ export class Combat {
         this.clear();
         if (onFloor) {
           if (stage >= 3) this._start('megaClaw', now, input);
-          else if (stage >= 1) this._start('megaClawPartial', now, input);
+          else if (stage >= 1) this._start('clawwave', now, input);
           else if (fullLauncher) this._start('hightime', now, input);
         }
       }
@@ -124,7 +124,7 @@ export class Combat {
     if (this.state === 'charge') this.pending = null;
 
     // High Time DMC follow-up: holding or tapping Jump springs Paddy right up after the launched enemy!
-    if (this.state === 'hit' && this.key === 'hightime' && this.elapsed >= 125 && this.elapsed <= 320
+    if (this.state === 'hit' && this.key === 'hightime' && this.elapsed >= 155 && this.elapsed <= 360
       && (input.jumpHeld || this.p.wantsFollowUpJump)) {
       this.p.wantsFollowUpJump = false;
       this.p.jumpBufferUntil = 0;
@@ -440,6 +440,9 @@ export class Combat {
     if (m.hop) {
       s.body.setVelocityY(m.hop);
       dust(this.scene, s.x, s.y, 0, 5);
+    }
+    if (m.clawWave && this.scene.spawnClawWave) {
+      this.scene.spawnClawWave(s.x + this.p.facing * 44, s.y, this.p.facing);
     }
     if (m.endHang) {
       this.hanging = false;

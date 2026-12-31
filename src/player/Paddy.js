@@ -100,6 +100,12 @@ export class Paddy {
     this.wasDodgeActive = false;
     this.wasDodgeGround = false;
     this.airHikeAt = -99999;
+    this.wallKickAt = -99999;
+    this.enemyStepAt = -99999;
+    this.wallSlide = false;
+    this.wallDir = 0;
+    this.lastWallDir = 0;
+    this.wallCoyoteUntil = 0;
     this.wantsFollowUpJump = false;
   }
 
@@ -271,6 +277,9 @@ export class Paddy {
       if (!this.wasOnFloor) {
         this.djUntil = 0;
         this.airHikeAt = -99999;
+        this.wallKickAt = -99999;
+        this.enemyStepAt = -99999;
+        this.wallSlide = false;
         combat.onLand(time);
         dodge.onLand();
         const impact = Math.max(0, this.lastVy);
@@ -330,11 +339,70 @@ export class Paddy {
     this.wasDodgeActive = dodge.active;
     this.wasDodgeGround = dodge.active && !dodge.air;
 
-    // --- Jump (can cancel an attack's recovery) ---------------------------
+    // --- Wall Cling detection (for Cat Wall Kick!) -------------------------
+    this.wallSlide = false;
+    this.wallDir = 0;
+    if (!onFloor && !dodge.active && !combat.active && this.scene.touchingWallDir) {
+      const wd = this.scene.touchingWallDir(this.sprite);
+      if (wd !== 0 && (time - this.wallKickAt) > 120) {
+        this.wallDir = wd; // -1 = wall on left, +1 = wall on right
+        this.lastWallDir = wd;
+        this.wallCoyoteUntil = time + 120;
+        if (body.velocity.y > -40) {
+          this.wallSlide = true;
+          this.setFacing(-wd); // face away from the wall, paws pressed on it!
+          if (body.velocity.y > 155) body.setVelocityY(155);
+        }
+      }
+    }
+
+    // --- Jump, Wall Kick & DMC Enemy Step ----------------------------------
     const wantsJump = time <= this.jumpBufferUntil;
     const inDouble = time < this.djUntil;
+    // 1. DMC Enemy Step: pressing Jump in the air while touching/above an enemy
+    //    bounces Paddy off its head, cancels air attacks, and refreshes Air Hike!
+    let didSpecialJump = false;
+    if (wantsJump && !onFloor && !dodge.active && !this.wallSlide && this.scene.findEnemyStepTarget) {
+      const stepTarget = this.scene.findEnemyStepTarget(this.sprite.x, this.sprite.y);
+      if (stepTarget && (time - this.enemyStepAt) > 150) {
+        didSpecialJump = true;
+        this.jumpBufferUntil = 0;
+        this.coyoteUntil = 0;
+        this.djUntil = 0;
+        combat.cancel(time);
+        combat.hangs = 0;
+        this.canDouble = true; // refreshes Air Hike!
+        this.enemyStepAt = time;
+        this.variableJump = false;
+        body.setVelocityY(-445);
+        body.setVelocityX(this.facing * 65);
+        this.scene.onEnemyStep(stepTarget, this.sprite.x, this.sprite.y);
+      }
+    }
+    // 2. Cat Wall Kick: Jump while touching a wall kicks off in a flip!
+    const activeWallDir = this.wallDir || (time <= this.wallCoyoteUntil ? this.lastWallDir : 0);
+    if (!didSpecialJump && wantsJump && !onFloor && !dodge.active && activeWallDir !== 0) {
+      didSpecialJump = true;
+      const kickDir = -activeWallDir;
+      this.wallCoyoteUntil = 0;
+      this.jumpBufferUntil = 0;
+      this.coyoteUntil = 0;
+      this.djUntil = 0;
+      this.wallSlide = false;
+      combat.cancel(time);
+      combat.hangs = 0;
+      this.canDouble = true; // refreshes Air Hike!
+      this.wallKickAt = time;
+      this.variableJump = false;
+      this.setFacing(kickDir);
+      body.setVelocityX(kickDir * 440);
+      body.setVelocityY(-615);
+      dust(this.scene, this.sprite.x + activeWallDir * 22, this.sprite.y - 26, kickDir, 7, 0xffe8a0);
+      if (this.scene.onWallKick) this.scene.onWallKick(this.sprite.x, this.sprite.y);
+    }
+    // 3. Standard Jump & Air Hike double-jump
     const jumpBlocked = dodge.active || (combat.active && !combat.canCancel());
-    if (wantsJump && !inDouble && !jumpBlocked) {
+    if (!didSpecialJump && wantsJump && !inDouble && !jumpBlocked) {
       if (onFloor || time <= this.coyoteUntil) {
         combat.cancel(time);
         this._doJump(MOVE.jumpVelocity, false, time);
@@ -374,7 +442,8 @@ export class Paddy {
     const dirIn = wantCrouch ? 0 : input.moveX;
     let vx = body.velocity.x;
     if (!dodge.active) {
-      const target = axis * MOVE.speed * combat.moveScale(onFloor);
+      const wallKickHold = (time - this.wallKickAt) < 160;
+      const target = wallKickHold ? body.velocity.x : axis * MOVE.speed * combat.moveScale(onFloor);
       const turning = target !== 0 && vx !== 0 && Math.sign(vx) !== Math.sign(target) && Math.abs(vx) > 20;
       const braking = !turning && Math.abs(target) < Math.abs(vx);
       let wantRate;
