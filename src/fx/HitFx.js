@@ -95,6 +95,48 @@ export function slashArc(scene, x, y, dir, arc) {
   draw();
 }
 
+/** Shared golden Claw Wave strokes: no filled polygons or background tiles. */
+export function drawClawWave(g, s = 1) {
+  g.clear();
+  g.lineStyle(18 * s, 0xffae24, 0.45);
+  g.beginPath();
+  g.arc(0, 0, 56 * s, -Math.PI * 0.48, Math.PI * 0.48, false);
+  g.strokePath();
+  g.lineStyle(10 * s, 0xffe87a, 0.92);
+  g.beginPath();
+  g.arc(4 * s, 0, 52 * s, -Math.PI * 0.45, Math.PI * 0.45, false);
+  g.strokePath();
+  g.lineStyle(4 * s, 0xffffff, 1);
+  g.beginPath();
+  g.arc(9 * s, 0, 48 * s, -Math.PI * 0.40, Math.PI * 0.40, false);
+  g.strokePath();
+}
+
+/** High Time: rising golden claw trails on a fully transparent sprite. */
+export function upwardClawSlash(scene, x, y, dir) {
+  const img = scene.add.image(x, y, 'fxHighTimeClaw').setOrigin(48 / 200, 108 / 220)
+    .setDepth(28).setDisplaySize(200, 220).setScale(dir * 200 / 400, 220 / 440);
+  // Use the game clock so the full slash remains visible through the impact.
+  const start = scene.clock;
+  const hold = 260, fade = 180;
+  let done = false;
+  const cleanup = () => {
+    if (done) return;
+    done = true;
+    img.destroy();
+    scene.events.off('postupdate', update);
+    scene.events.off('shutdown', cleanup);
+  };
+  const update = () => {
+    const elapsed = scene.clock - start;
+    if (elapsed >= hold + fade) { cleanup(); return; }
+    img.y = Math.min(y, y - Math.max(0, elapsed) / (hold + fade) * 12);
+    img.setAlpha(elapsed <= hold ? 1 : Math.max(0, 1 - (elapsed - hold) / fade));
+  };
+  scene.events.on('postupdate', update);
+  scene.events.once('shutdown', cleanup);
+}
+
 /** Tasteful crisp speed lines on the strongest hits & dashes (no clutter). */
 export function speedLines(scene, x, y, dir, count = 6, color = 0xfff3c4) {
   for (let i = 0; i < count; i += 1) {

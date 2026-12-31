@@ -45,6 +45,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image('paddyLungeSlam', 'assets/paddy/venice-lunge-slam-ib.png');
     // DMC combo expansion sheets (3 Venice + 3 built-in, all 480x330 cells, footY=285)
     this.load.image('paddyDmcMillion', 'assets/paddy/venice-dmc-million-ib.png');
+    this.load.image('fxHighTimeClaw', 'assets/fx/hightime-claw.png');
     this.load.image('paddyDmcHighTime', 'assets/paddy/venice-dmc-hightime-ib.png');
     this.load.image('paddyDmcAirHike', 'assets/paddy/venice-dmc-airhike-ib.png');
     this.load.image('paddyDmcAerialRave', 'assets/paddy/venice-dmc-aerialrave-ib.png');

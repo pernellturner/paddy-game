@@ -1,6 +1,6 @@
 import { MOVES, COMBO, DODGE } from '../config.js';
 import { whoosh, chargeTick } from '../audio/Sfx.js';
-import { slashArc, afterimage, dust, speedLines, ChargeRing, shockwave } from '../fx/HitFx.js';
+import { upwardClawSlash, slashArc, afterimage, dust, speedLines, ChargeRing, shockwave } from '../fx/HitFx.js';
 
 function clamp01(v) {
   return Math.max(0, Math.min(1, v));
@@ -445,9 +445,38 @@ export class Combat {
         }
       }
     }
+    // Pace the Stinger dash so Paddy reaches the enemy on the downward slam,
+    // without pushing an untouched enemy ahead of him.
+    if (this.key === 'dmc_stinger' && t >= tCoil && t < tSlam && !this.slamSlow) {
+      const px = this.p.sprite.x;
+      const f = this.p.facing;
+      let target = null;
+      let nearest = 340;
+      for (const e of this.p.scene.enemies || []) {
+        if (!e.alive || e.airborne || e.state === 'ko' || e.state === 'gone') continue;
+        const ahead = (e.x - px) * f;
+        if (ahead >= 0 && ahead < nearest) { nearest = ahead; target = e; }
+      }
+      if (target) {
+        const distance = nearest - 112;
+        const remaining = Math.max(16, tSlam - t) / 1000;
+        v = distance <= 0 ? 0 : Math.min(900, distance / remaining);
+      }
+    }
     // connected: keep gliding slightly through on the slide-through, then settle
     if (this.slamSlow) v *= (this.move.dmc ? (t < tSkid ? 0.62 : 0.4) : 0.35);
     body.setVelocityX(v * this.p.facing);
+  }
+
+  /** A close Stinger connects as soon as the dash reaches its target. */
+  strikeStingerOnContact() {
+    if (this.state !== 'hit' || this.key !== 'dmc_stinger' || !this.frameSpec || !this.frameSpec.dash) return;
+    this.fi = 2;
+    this.lastFi = 2;
+    this.fElapsed = 0;
+    this.elapsed = this.move.frames[0].duration + this.move.frames[1].duration;
+    this.struck = true;
+    this._onStrike();
   }
 
   /** Called by the level when the Lunging Paw Slam connects. */
@@ -470,7 +499,8 @@ export class Combat {
       dust(this.scene, s.x, s.y, f, 4);
     }
     whoosh(m.pitch || 1, m.heavy ? 1.35 : 1);
-    slashArc(this.scene, s.x + m.arc.x * f, s.y + m.arc.y, f, m.arc);
+    if (m.highTime) upwardClawSlash(this.scene, s.x + 24 * f, s.y - 108, f);
+    else slashArc(this.scene, s.x + m.arc.x * f, s.y + m.arc.y, f, m.arc);
     if (m.speedLines) speedLines(this.scene, s.x + f * 30, s.y - 40, f, m.mega ? 8 : 5);
     if (m.hop) {
       s.body.setVelocityY(m.hop);

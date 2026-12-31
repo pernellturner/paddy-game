@@ -4,7 +4,7 @@ import { Enemy } from '../enemies/Enemy.js';
 import { Paddy } from '../player/Paddy.js';
 import { InputState, hookKeyboard, mountTouchControls, gaitFromStick } from '../input/TouchControls.js';
 import { Sfx, thump, chime , megaBoom } from '../audio/Sfx.js';
-import { hitSpark, dust, dodgeFlash, megaClawFx, shockwave } from '../fx/HitFx.js';
+import { drawClawWave, hitSpark, dust, dodgeFlash, megaClawFx, shockwave } from '../fx/HitFx.js';
 import { StyleMeter } from '../ui/StyleMeter.js';
 
 export class TestLevel extends Phaser.Scene {
@@ -344,6 +344,18 @@ export class TestLevel extends Phaser.Scene {
   }
 
   _resolveHits() {
+    const c = this.paddy.combat;
+    if (c.state === 'hit' && c.key === 'dmc_stinger' && c.frameSpec && c.frameSpec.dash) {
+      const f = this.paddy.facing;
+      for (const e of this.enemies) {
+        if (!e.alive || e.airborne || e.state === 'ko' || e.state === 'gone') continue;
+        const ahead = (e.x - this.paddy.sprite.x) * f;
+        if (ahead >= 0 && ahead <= 108.5) {
+          c.strikeStingerOnContact();
+          break;
+        }
+      }
+    }
     const hb = this.paddy.getHitbox();
     if (!hb) return;
     const combat = this.paddy.combat;
@@ -467,24 +479,7 @@ export class TestLevel extends Phaser.Scene {
   /** Spawn a glowing golden crescent Claw Wave (DMC "Drive") skimming along the ground! */
   spawnClawWave(x, y, dir) {
     const gfx = this.add.graphics().setDepth(11.8);
-    const drawWave = (g, s = 1) => {
-      g.clear();
-      // Outer golden glow crescent
-      g.lineStyle(18 * s, 0xffae24, 0.45);
-      g.beginPath();
-      g.arc(0, 0, 56 * s, -Math.PI * 0.48, Math.PI * 0.48, false);
-      g.strokePath();
-      // Bright yellow core crescent
-      g.lineStyle(10 * s, 0xffe87a, 0.92);
-      g.beginPath();
-      g.arc(4 * s, 0, 52 * s, -Math.PI * 0.45, Math.PI * 0.45, false);
-      g.strokePath();
-      // Crisp white leading edge
-      g.lineStyle(4 * s, 0xffffff, 1);
-      g.beginPath();
-      g.arc(9 * s, 0, 48 * s, -Math.PI * 0.40, Math.PI * 0.40, false);
-      g.strokePath();
-    };
+    const drawWave = (g, s = 1) => drawClawWave(g, s);
     drawWave(gfx, 1);
     gfx.setPosition(x, y - 52);
     gfx.setScale(dir, 1);
@@ -560,7 +555,20 @@ export class TestLevel extends Phaser.Scene {
     for (const e of this.enemies) {
       if (!e.alive || e.airborne || e.state === 'ko' || e.state === 'gone') continue;
       const dx = e.x - px;
-      const minGap = 146;
+      const c = P.combat;
+      if (c.state === 'hit' && c.key === 'dmc_stinger' && e.lastSerial !== c.serial
+          && dx * P.facing >= 0) {
+        // Before the slam connects, Paddy closes in without shoving the enemy.
+        // Only Paddy is limited here; the enemy stays planted until the hit.
+        const approachGap = 108;
+        if (dx * P.facing < approachGap) {
+          P.sprite.x = e.x - P.facing * approachGap;
+          P.sprite.body.reset(P.sprite.x, P.sprite.y);
+        }
+        continue;
+      }
+      // Let the Stinger's knockback carry the enemy away instead of jumping it at impact.
+      const minGap = c.state === 'hit' && c.key === 'dmc_stinger' && e.lastSerial === c.serial ? 108 : 146;
       if (Math.abs(dx) < minGap) {
         const pushDir = (P.combat.active ? P.facing : (Math.sign(dx) || P.facing || 1));
         let nextEx = Phaser.Math.Clamp(px + pushDir * minGap, 50, WORLD.width - 50);

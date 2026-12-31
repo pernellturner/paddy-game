@@ -82,6 +82,7 @@ export class Enemy {
     this.facing = -1; // faces left toward Paddy by default
     this.airborne = false;
     this.slammed = false;
+    this.stingerKnock = false;
     this.spinKO = false;
     this.state = 'idle'; // idle | windup | attack | recover | hurt | air | ko | gone
     this.stateTime = 0;
@@ -158,6 +159,8 @@ export class Enemy {
     }
 
     this.slammed = !!(move.endHang && this.vy > 200);
+    this.stingerKnock = move.dmc === 'stinger' && !wasAir;
+    if (this.stingerKnock) this.vx = dir * 440;
     if (move.mega && this.vy < 0) {
       // Send a spinning defeated enemy up and clear of Paddy's dash.
       this.vy = Math.min(this.vy, -800);
@@ -194,6 +197,12 @@ export class Enemy {
       duration: 180,
       ease: 'Back.easeOut',
     });
+
+    // Hit-stop freezes enemy updates, so show the reaction on this exact frame.
+    if (move.dmc === 'stinger') {
+      this.animTime = 0;
+      this._syncVisual();
+    }
 
     return { airborne: wasAir, defeated: this.defeated };
   }
@@ -346,12 +355,12 @@ export class Enemy {
         }
       } else if (this.state === 'hurt') {
         this.x += this.vx * dt;
-        const dec = GROUND_FRICTION * dt;
+        const dec = (this.stingerKnock ? 1100 : GROUND_FRICTION) * dt;
         if (Math.abs(this.vx) <= dec) this.vx = 0;
         else this.vx -= Math.sign(this.vx) * dec;
         if (this.defeated && this.stateTime >= 220) {
           this._startKo();
-        } else if (this.stateTime >= 340) {
+        } else if (this.stateTime >= 340 && !(this.stingerKnock && this.vx !== 0)) {
           this.state = 'idle';
           this.stateTime = 0;
           this.cooldown = 700;
