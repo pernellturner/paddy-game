@@ -1,4 +1,4 @@
-import { WORLD } from '../config.js';
+import { WORLD, WALLS } from '../config.js';
 import { dust, starPoof, shockwave } from '../fx/HitFx.js';
 
 const GRAVITY = 1360;
@@ -330,6 +330,19 @@ export class Enemy {
     }
 
     this.x = Phaser.Math.Clamp(this.x, 50, WORLD.width - 50);
+    // Keep enemies outside solid stone walls (bounce cleanly off pillar sides)
+    for (const w of (WALLS || [])) {
+      const halfW = this.w * 0.52;
+      if (this.bottom > w.y + 8 && (this.bottom - this.h) < w.y + w.h) {
+        if (this.x > w.x - halfW && this.x < w.x + w.w / 2) {
+          this.x = w.x - halfW;
+          if (this.vx > 0) this.vx = -this.vx * 0.35;
+        } else if (this.x < w.x + w.w + halfW && this.x >= w.x + w.w / 2) {
+          this.x = w.x + w.w + halfW;
+          if (this.vx < 0) this.vx = -this.vx * 0.35;
+        }
+      }
+    }
     this._syncVisual();
   }
 
@@ -342,8 +355,14 @@ export class Enemy {
     else if (this.state === 'air') { act = 'air'; fps = 10; }
     else if (this.state === 'ko') { act = 'ko'; fps = 7; }
 
+    // Never play upside-down bulldog ko_01, and use upright hurt pose when descending near ground!
+    if (act === 'air' && this.bottom >= WORLD.groundTop - 28 && this.vy >= 0) {
+      act = 'hurt';
+      fps = 10;
+    }
+    const koSeq = this.kind === 'bulldog' ? [0, 2, 2, 3] : [0, 1, 2, 3];
     const idx = act === 'ko'
-      ? Math.min(3, Math.floor((this.stateTime / KO_DIZZY_MS) * 4))
+      ? koSeq[Math.min(3, Math.floor((this.stateTime / KO_DIZZY_MS) * 4))]
       : Math.floor((this.animTime / 1000) * fps) % 4;
     const key = this.spec.prefix + act + '_0' + idx;
     if (this.scene.textures.exists(key)) this.sprite.setTexture(key);

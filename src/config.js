@@ -103,10 +103,10 @@ export const MOVE = {
 
 
 export const CAMERA = {
-  smoothTime: 0.18,    // seconds for the camera to settle onto its target
-  lookAhead: 85,       // px the view leads in the running direction
-  lookAheadTime: 0.30, // seconds for the lead to ease in and out
-  deadZone: 28,        // px Paddy can move before the camera starts to follow
+  smoothTime: 0.28,    // silky critically-damped follow
+  lookAhead: 36,       // gentle lead so direction flips never jerk the camera
+  lookAheadTime: 0.48, // slow ease in and out
+  deadZone: 0,         // zero deadzone so camera never starts/stops abruptly
 };
 
 export const TOUCH = {

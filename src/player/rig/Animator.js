@@ -777,11 +777,8 @@ export class Animator {
       const seq = stage >= 2 ? [4, 6, 7, 6] : (stage >= 1 ? [2, 3, 4, 3] : [0, 1, 2, 1]);
       const idx = seq[Math.floor((c.chargeTime / 1000) * fps) % seq.length];
       if (idx !== this.vcCharge.idx) { this.vcCharge.img.setFrame('cc' + idx); this.vcCharge.idx = idx; }
-      const wig = Math.sin((c.chargeTime || 0) * (0.02 + stage * 0.008));
-      const sxMul = 1 + wig * (0.025 + stage * 0.015);
-      const syMul = 1 - wig * (0.025 + stage * 0.015);
       this.vcCharge.img.setVisible(true).setAlpha(1).setRotation(0).setPosition(st.x, st.y)
-        .setScale(rig.root.scaleX * sxMul, rig.root.scaleY * syMul);
+        .setScale(rig.root.scaleX, rig.root.scaleY);
       rig.ghostSource = this.vcCharge.img;
       rig.root.setAlpha(0);
       if (this.vg) this.vg.setAlpha(0);
@@ -1075,7 +1072,8 @@ export class Animator {
     this.g += (gT - this.g) * Math.min(1, dt * 6);
     const g = this.g;
     const movingNow = speed > 14;
-    this.moving += ((movingNow ? 1 : 0) - this.moving) * Math.min(1, dt * (movingNow ? 10 : 6));
+    if (st.onFloor && Math.abs(st.vx) > 30) this.moving = 1;
+    else this.moving += ((movingNow ? 1 : 0) - this.moving) * Math.min(1, dt * (movingNow ? 12 : 8));
     const duty = lerp(GAIT.walkDuty, GAIT.runDuty, g);
     const cyc = lerp(GAIT.walkCycle, GAIT.runCycle, g);
     const dPhase = (spL * dt) / cyc;
@@ -1560,7 +1558,9 @@ export class Animator {
     rig.render(F, { x: st.x, y: st.y, facing: this.visFacing }, dt);
     this._venice(dt, st, mode);
     this._vjump(dt, st, mode);
-    if (!this._vcombo(dt, st, mode)) {
+    const vcUsed = this._vcombo(dt, st, mode);
+    this.isIdlePose = (mode === 'ground' && st.onFloor && !vcUsed && !this.vgOn && !this.vsOn && this.moving < 0.15);
+    if (!vcUsed) {
       this._vswipe(dt, st, mode);
       this._vact(dt, st, mode);
     }

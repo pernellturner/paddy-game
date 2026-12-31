@@ -123,21 +123,9 @@ export class TestLevel extends Phaser.Scene {
     this._camKickY = (this._camKickY || 0) * kDecay;
     if (Math.abs(this._camKickX) < 0.08) this._camKickX = 0;
     if (Math.abs(this._camKickY) < 0.08) this._camKickY = 0;
-    // Subtle camera zoom-in while Paddy powers up his charged swipe (1.0 -> 1.07)
-    const cState = this.paddy.combat;
-    const wantZoom = (cState.state === 'charge' && cState.chargeStage >= 1) ? (1 + cState.chargeStage * 0.025) : 1;
-    this._chargeZoom = (this._chargeZoom || 1) + (wantZoom - (this._chargeZoom || 1)) * (1 - Math.exp(-dt * 8));
-    if (Math.abs(this._chargeZoom - 1) > 0.001) {
-      cam.setZoom(this._chargeZoom);
-      cam.setScroll(this.camX + this._camKickX, this._camKickY);
-    } else if (cam.zoom !== 1 && cam.zoom < 1.15) {
-      cam.setZoom(1);
-      cam.setScroll(this.camX + this._camKickX, this._camKickY);
-    } else if (cam.zoom !== 1) {
-      cam.setScroll(this.camX + this._camKickX, s.y - 50 - GAME.height / 2 + this._camKickY);
-    } else {
-      cam.setScroll(this.camX + this._camKickX, this._camKickY);
-    }
+    // Keep camera zoom steady at 1.0 (no charge zoom pop!) and scroll smoothly
+    if (cam.zoom !== 1 && cam.zoom < 1.15) cam.setZoom(1);
+    cam.setScroll(this.camX + this._camKickX, this._camKickY);
   }
 
   _drawBackdrop() {
@@ -239,8 +227,10 @@ export class TestLevel extends Phaser.Scene {
       // Grassy cap on top of the stone pillar so it fits the family-friendly meadow look
       this.add.rectangle(w.x + w.w / 2, w.y + 6, w.w + 4, 12, 0x7aa44e).setStrokeStyle(2, 0x4e7530).setDepth(3.1);
       this.physics.add.existing(wall, true);
+      wall.body.setSize(w.w + 20, w.h);
+      wall.body.setOffset(-10, 0);
       this.walls.add(wall);
-      this.wallRects.push(w);
+      this.wallRects.push({ x: w.x - 10, y: w.y, w: w.w + 20, h: w.h });
     }
   }
 
@@ -398,7 +388,7 @@ export class TestLevel extends Phaser.Scene {
       if (!tb) continue;
       const dx = Math.abs(px - (tb.x + tb.w / 2));
       const inY = py >= tb.y - 52 && (py - 85) <= tb.y + tb.h + 18;
-      if (dx <= 76 && inY && dx < bestD) {
+      if (dx <= 105 && inY && dx < bestD) {
         best = e;
         bestD = dx;
       }
@@ -511,7 +501,7 @@ export class TestLevel extends Phaser.Scene {
     }
   }
 
-  /** Keep grounded enemies visibly side-by-side with Paddy so neither clips through or hides hits. */
+  /** Keep grounded enemies visibly side-by-side with Paddy at paw's reach so hits stay 100% readable. */
   _separateEnemies(dt) {
     const P = this.paddy;
     if (P.dodge.active) return;
@@ -521,10 +511,22 @@ export class TestLevel extends Phaser.Scene {
     for (const e of this.enemies) {
       if (!e.alive || e.airborne || e.state === 'ko' || e.state === 'gone') continue;
       const dx = e.x - px;
-      const minGap = 72;
+      const minGap = 96;
       if (Math.abs(dx) < minGap) {
         const pushDir = (P.combat.active ? P.facing : (Math.sign(dx) || P.facing || 1));
-        e.x += pushDir * Math.min(5.0, (minGap - Math.abs(dx)) * Math.min(1, dt * 22));
+        let nextEx = Phaser.Math.Clamp(px + pushDir * minGap, 50, WORLD.width - 50);
+        // Never push an enemy through a solid wall; if blocked, nudge Paddy back instead
+        let blocked = false;
+        for (const w of (WALLS || [])) {
+          const halfW = e.w * 0.55;
+          if (e.x < w.x + w.w / 2 && nextEx > w.x - halfW) { nextEx = w.x - halfW; blocked = true; }
+          else if (e.x >= w.x + w.w / 2 && nextEx < w.x + w.w + halfW) { nextEx = w.x + w.w + halfW; blocked = true; }
+        }
+        e.x = nextEx;
+        if (blocked) {
+          P.sprite.x = e.x - pushDir * minGap;
+          P.sprite.body.reset(P.sprite.x, P.sprite.y);
+        }
       }
     }
   }

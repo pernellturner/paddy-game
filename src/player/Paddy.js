@@ -73,7 +73,7 @@ export class Paddy {
     this.view = scene.add.image(x, y, 'paddy', 'k_spin_00');
     this.view.setOrigin(sprite.originX, sprite.originY);
     this.view.setScale(MOVE.spriteScale);
-    this.view.setDepth(10);
+    this.view.setDepth(12);
     // The old single picture is kept (hidden) for debug info only. What you
     // see is the puppet rig, posed every frame by the Animator.
     this.view.setVisible(false);
@@ -431,9 +431,9 @@ export class Paddy {
     // --- Combat ------------------------------------------------------------
     const wasCombatActive = combat.active;
     if (!dodge.active) combat.update(time, dt, input, onFloor);
-    // Damp leftover lunge velocity when a ground move finishes with no stick input so Paddy doesn't slide in idle
+    // Crisp stop when a ground move finishes with no stick input (zero idle glide!)
     if (wasCombatActive && !combat.active && onFloor && input.moveX === 0) {
-      body.setVelocityX(body.velocity.x * 0.18);
+      body.setVelocityX(0);
     }
 
     const wantCrouch = onFloor && input.crouch && !wantsJump && !combat.active && !dodge.active;
@@ -666,6 +666,7 @@ export class Paddy {
       canDouble: this.canDouble,
       facing: this.facing,
       anim: this.gait,
+      isIdlePose: !!this.anim.isIdlePose,
       frameName: this.view.frame.name,
       rig: { mode: this.anim.mode, phase: this.anim.phase, g: this.anim.g, legs: Object.fromEntries(Object.entries(this.anim.legs).map(([k, v]) => [k, v.mode])), stats: this.anim.stats },
       gait: this.gait,
