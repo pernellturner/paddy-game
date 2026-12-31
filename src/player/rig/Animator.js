@@ -277,23 +277,23 @@ const VCOMBO = {
   moves: {
     swipe1: {
       tex: 'paddyComboSwipe', prefix: 'cs',
-      cuts: [[55,0],[77,8],[110,1],[137,2],[166,3],[188,11],[242,4],[264,12],[317,5],[339,13],[393,6],[433,14],[99999,7]],
+      cuts: [[30,0],[60,8],[240,9],[360,10],[520,11],[570,12],[650,13],[99999,6]],
     },
     swipe2: {
       tex: 'paddyComboRake', prefix: 'cr',
-      cuts: [[58,0],[80,8],[115,1],[145,2],[177,3],[199,11],[257,4],[279,12],[337,5],[359,13],[412,6],[452,14],[99999,7]],
+      cuts: [[30,0],[60,8],[240,9],[360,2],[520,4],[570,10],[650,5],[99999,11]],
     },
     swipe3: {
       tex: 'paddyComboPounce', prefix: 'cp',
-      cuts: [[96,0],[124,8],[195,1],[229,2],[251,10],[268,3],[295,11],[365,4],[392,12],[461,5],[487,13],[553,6],[593,14],[99999,7]],
+      cuts: [[30,0],[60,8],[240,1],[315,2],[390,3],[550,5],[600,9],[680,6],[99999,10]],
     },
     air1: {
       tex: 'paddyDmcAerialRave', prefix: 'da', frames: 12,
-      cuts: [[101,0],[123,12],[173,1],[213,13],[99999,2]],
+      cuts: [[30,0],[60,12],[240,0],[350,1],[510,2],[570,13],[99999,2]],
     },
     air2: {
       tex: 'paddyDmcAerialRave', prefix: 'da', frames: 12,
-      cuts: [[101,3],[124,15],[182,4],[222,16],[99999,5]],
+      cuts: [[30,2],[60,14],[240,3],[350,4],[510,5],[570,15],[99999,5]],
     },
     tailflip: {
       tex: 'paddyTailFlip', prefix: 'ct',
@@ -302,77 +302,77 @@ const VCOMBO = {
     zoomies: {
       tex: 'paddyZoomies', prefix: 'cz',
       // 0-1 coil -> 2 bullet dash fwd -> 3 skid -> 4 turn -> 6 reverse dash -> 2/5 dash-jab fwd -> 7 crouch
-      cuts: [[103,0],[125,15],[178,2],[200,10],[226,3],[248,11],[278,4],[306,16],[378,6],[400,17],[447,2],[473,18],[541,5],[581,19],[99999,7]],
+      cuts: [[30,7],[60,8],[240,0],[300,9],[360,10],[420,2],[470,3],[520,4],[580,11],[640,12],[700,13],[750,4],[800,1],[860,14],[920,15],[980,5],[1140,5],[1190,16],[1270,3],[99999,7]],
     },
     megaClaw: {
       tex: 'paddyPowerStrike', prefix: 'cm',
-      cuts: [[80,0],[102,8],[118,1],[140,9],[155,2],[177,10],[199,3],[221,11],[251,4],[292,12],[398,5],[440,13],[618,6],[658,14],[99999,7]],
+      cuts: [[30,8],[60,9],[240,10],[300,1],[350,11],[400,2],[550,3],[710,5],[760,12],[840,6],[99999,13]],
     },
     dmc_stinger: {
       tex: 'paddyDmcStinger', prefix: 'ds',
       // f1 coil 0-45 | f2 rocket dash 45-105 | f3 paw rears back 105-170 | f4 overhead pounce 170-245
       // | f5 downward slam 245-340 | f6 slide 340-410 | f7 skid 410-480 | f8 look-back 480+
-      cuts: [[103,0],[142,8],[241,1],[283,9],[391,2],[433,10],[563,3],[596,11],[682,4],[723,12],[829,5],[870,13],[976,6],[1016,14],[99999,7]],
+      cuts: [[30,8],[60,9],[240,0],[300,1],[360,10],[420,11],[490,2],[560,3],[680,4],[840,5],[890,12],[970,6],[99999,13]],
     },
     dmc_trickster: {
       tex: 'paddyDmcTrickster', prefix: 'dk',
-      cuts: [[103,0],[142,8],[241,1],[283,9],[402,2],[444,10],[563,3],[596,11],[682,4],[723,12],[829,5],[870,13],[976,6],[1016,14],[99999,7]],
+      cuts: [[30,8],[60,9],[240,0],[320,1],[400,2],[480,10],[560,3],[680,4],[840,5],[890,11],[970,6],[99999,12]],
     },
     lunge_slam: {
       tex: 'paddyLungeSlam', prefix: 'cl',
       // f1 coil 0-55 | f2 launch 55-105 | f3 paw rears high 105-175 | f4 hang/whip over 175-255
       // | f5 downward cleave 255-345 | f6-8 momentum skid 345-565
-      cuts: [[126,0],[158,8],[241,1],[283,9],[402,2],[444,10],[586,3],[617,11],[698,4],[739,12],[845,5],[886,13],[992,6],[1032,14],[99999,7]],
+      cuts: [[30,8],[60,9],[240,0],[300,1],[360,10],[420,11],[490,2],[560,3],[680,4],[840,5],[890,12],[970,6],[99999,13]],
     },
     million: {
       tex: 'paddyDmcMillion', prefix: 'dm',
       // f0 coil -> rapid alternating flurry f1 -> f2 -> f3 -> f1 -> f4 -> f3 -> f2 (avoids stuck f3/f5)
-      cuts: [[110,0],[132,8],[180,1],[202,9],[247,2],[269,10],[317,3],[339,15],[384,1],[406,16],[454,4],[476,17],[521,3],[543,18],[599,2],[639,19],[99999,7]],
+      cuts: [[30,11],[60,12],[240,0],[350,1],[385,13],[430,5],[540,2],[575,14],[620,0],[730,3],[765,15],[810,5],[920,4],[1080,4],[1130,16],[1210,7],[99999,10]],
     },
     million_finisher: {
       tex: 'paddyDmcMillion', prefix: 'dm',
       // f5 rear-up windup -> f6 huge thrust burst -> f7 smooth settle
-      cuts: [[207,5],[249,13],[386,6],[426,14],[99999,7]],
+      cuts: [[30,0],[60,8],[240,5],[380,6],[540,2],[590,9],[670,7],[99999,10]],
     },
     hightime: {
       tex: 'paddyDmcHighTime', prefix: 'dh',
       // deliberate 85ms crouch coil (f0) -> rising swipe (f1) -> full uppercut (f2) -> spring up (f3-4) -> land & settle (f5-7)
-      cuts: [[195,0],[217,8],[251,1],[273,9],[324,2],[356,10],[440,3],[472,11],[556,4],[582,12],[650,5],[676,13],[744,6],[784,14],[99999,7]],
+      cuts: [[30,8],[60,9],[240,0],[370,2],[530,3],[580,10],[660,4],[99999,5]],
     },
     roundtrip: {
       tex: 'paddyDmcRoundTrip', prefix: 'dr', frames: 10,
       // genuine continuous double-rotation front-paw cartwheel:
       // f0 crouch -> f1 45° kick-up -> f2 vertical handstand #1 -> f3 past-vertical -> f4 low horizontal spin
       // -> f5 2nd upside-down handstand -> f6 whipping cartwheel over top -> f7 dust landing -> f8 settle
-      cuts: [[115,0],[137,10],[175,1],[197,11],[238,2],[264,12],[332,3],[354,13],[401,4],[423,14],[468,5],[495,15],[566,6],[602,16],[696,7],[736,17],[99999,8]],
+      cuts: [[30,10],[60,11],[240,0],[300,1],[360,2],[430,3],[500,4],[570,5],[640,6],[710,4],[780,3],[940,7],[990,12],[1070,8],[99999,13]],
     },
     clawwave: {
       tex: 'paddyDmcClawWave', prefix: 'dw',
       // f0 crouch sparks -> f1 rear up -> f2 peak golden glow -> f3 explosive crescent throw
       // -> f4 sweeping follow-through -> f5 recoil -> f6 rise -> f7 cool ready stance
-      cuts: [[110,0],[138,8],[211,1],[239,9],[310,2],[336,10],[403,3],[438,11],[527,4],[562,12],[653,5],[682,13],[758,6],[798,14],[99999,7]],
+      cuts: [[30,8],[60,9],[240,1],[390,3],[550,4],[600,10],[680,5],[99999,11]],
     },
     air3_rave: {
       tex: 'paddyDmcAerialRave', prefix: 'da', frames: 12,
-      cuts: [[108,6],[132,18],[195,7],[235,19],[99999,8]],
+      cuts: [[30,5],[60,16],[240,6],[350,7],[510,8],[570,17],[99999,8]],
     },
     air4_rave: {
       tex: 'paddyDmcAerialRave', prefix: 'da', frames: 12,
-      cuts: [[110,9],[147,21],[241,10],[281,22],[99999,11]],
+      cuts: [[30,8],[60,18],[240,9],[350,10],[510,11],[570,19],[99999,11]],
     },
     meteor: {
       tex: 'paddyDmcMeteor', prefix: 'dp',
       // f0 tucked mid-air coil -> f1-f3 blazing downward dive
-      cuts: [[172,0],[194,8],[247,1],[271,9],[334,2],[374,10],[99999,3]],
+      cuts: [[30,8],[60,9],[240,0],[330,1],[420,10],[510,2],[600,11],[690,3],[780,1],[870,10],[960,2],[99999,11]],
     },
     meteor_burst: {
       tex: 'paddyDmcMeteor', prefix: 'dp',
       // f4 explosive ground burst -> f5 rebound -> f6 pop up -> f7 ready
-      cuts: [[152,4],[194,12],[310,5],[352,13],[467,6],[507,14],[99999,7]],
+      cuts: [[110,4],[270,5],[320,12],[400,7],[99999,13]],
     },
         megaClawPartial: {
       tex: 'paddyPowerStrike', prefix: 'cm',
-      cuts: [[92,0],[114,8],[132,1],[154,9],[173,2],[195,10],[211,3],[236,11],[300,4],[334,12],[420,5],[459,13],[560,6],[600,14],[99999,7]],
+      cuts: [[30,8],[60,9],[240,10],[300,1],[350,11],[400,2],[550,3],[710,5],[760,12],[840,6],[99999,13]],
     },
   },
 };
@@ -796,15 +796,43 @@ export class Animator {
     if (c.state === 'charge' && this.vcCharge) {
       for (const o of this.vcImgs) if (o.img !== this.vcCharge.img) o.img.setVisible(false);
       const stage = c.chargeStage || 0;
-      // Frames 0-3 early wiggle, looping 2-7 as fur puffs up at higher stages!
-      const fps = 10 + stage * 4;
-      // Drop frame 6 (index 5, less bristled tail) from the loop
-      const seq = stage >= 2 ? [4, 6, 7, 6] : (stage >= 1 ? [2, 3, 4, 3] : [0, 1, 2, 1]);
-      const idx = seq[Math.floor((c.chargeTime / 1000) * fps) % seq.length];
-      if (idx !== this.vcCharge.idx) { this.vcCharge.img.setFrame('cc' + idx); this.vcCharge.idx = idx; }
+      // A clearly drawn raised-paw charge pose for as long as Swipe is held.
+      const chargeTex = this.scene.textures.exists('paddyDmcClawWave') ? 'paddyDmcClawWave' : 'paddyPowerCharge';
+      const chargeFrame = chargeTex === 'paddyDmcClawWave'
+        ? (c.chargeTime < 70 ? 'dw0' : 'dw2')
+        : 'cc1';
+      this.vcCharge.img.setTexture(chargeTex, chargeFrame);
+      this.vcCharge.idx = -1;
+      void stage;
       this.vcCharge.img.setVisible(true).setAlpha(1).setRotation(0).setPosition(st.x, st.y)
-        .setScale(rig.root.scaleX, rig.root.scaleY);
+        .setScale(MOVE.spriteScale * (st.facing < 0 ? -1 : 1), MOVE.spriteScale);
       rig.ghostSource = this.vcCharge.img;
+      rig.root.setAlpha(0);
+      if (this.vg) this.vg.setAlpha(0);
+      if (this.vj) this.vj.setVisible(false);
+      if (this.vs) this.vs.setVisible(false);
+      this._vaHide();
+      this.vcOn = true;
+      return true;
+    }
+
+    // Aerial acrobatics gather into a tucked pose before pushing off.
+    if (st.acroPrep && this.vcAcro) {
+      const wall = st.acroPrep.kind === 'wall';
+      const entry = wall ? this.vcAcro : (this.vc.meteor || this.vcAcro);
+      for (const o of this.vcImgs) if (o.img !== entry.img) o.img.setVisible(false);
+      const idx = 0;
+      entry.img.setFrame(entry.prefix + idx);
+      entry.idx = idx;
+      let sx = MOVE.spriteScale * (st.facing < 0 ? -1 : 1);
+      let x = st.x;
+      if (wall) {
+        const wd = this.p.lastWallDir || 1;
+        sx = wd > 0 ? -MOVE.spriteScale : MOVE.spriteScale;
+        x = st.x - wd * 22;
+      }
+      entry.img.setVisible(true).setAlpha(1).setRotation(0).setPosition(x, st.y).setScale(sx, MOVE.spriteScale);
+      rig.ghostSource = entry.img;
       rig.root.setAlpha(0);
       if (this.vg) this.vg.setAlpha(0);
       if (this.vj) this.vj.setVisible(false);
@@ -843,7 +871,7 @@ export class Animator {
           // Crisp acrobatic flip tilt during wall kick-off
           drawRot = Math.sin(u * Math.PI) * -0.45 * Math.sign(drawSX || 1);
         }
-        this.vcAcro.img.setVisible(true).setAlpha(1).setRotation(drawRot).setPosition(drawX, st.y).setScale(drawSX * (1 + (st.landSquash || 0)), rig.root.scaleY * (1 - (st.landSquash || 0) * 1.15));
+        this.vcAcro.img.setVisible(true).setAlpha(1).setRotation(drawRot).setPosition(drawX, st.y).setScale(MOVE.spriteScale * (drawSX < 0 ? -1 : 1), MOVE.spriteScale);
         rig.ghostSource = this.vcAcro.img;
         rig.root.setAlpha(0);
         if (this.vg) this.vg.setAlpha(0);
@@ -861,7 +889,7 @@ export class Animator {
       const u = Math.min(0.999, st.airHikeT / 0.72);
       const idx = this._ibSeq(u, [0,1,2,3,4,5,6,7], 8);
       if (idx !== this.vcAirHike.idx) { this.vcAirHike.img.setFrame('ah' + idx); this.vcAirHike.idx = idx; }
-      this.vcAirHike.img.setVisible(true).setAlpha(1).setRotation(0).setPosition(st.x, st.y).setScale(rig.root.scaleX * (1 + (st.landSquash || 0)), rig.root.scaleY * (1 - (st.landSquash || 0) * 1.15));
+      this.vcAirHike.img.setVisible(true).setAlpha(1).setRotation(0).setPosition(st.x, st.y).setScale(MOVE.spriteScale * (st.facing < 0 ? -1 : 1), MOVE.spriteScale);
       rig.ghostSource = this.vcAirHike.img;
       rig.root.setAlpha(0);
       if (this.vg) this.vg.setAlpha(0);
@@ -892,8 +920,8 @@ export class Animator {
     entry.img.setRotation(0);
     entry.img.setPosition(st.x, st.y);
     const flipZoom = 1; // zoomies frame 6 is already drawn facing backwards!
-    const sq = st.landSquash || 0;
-    entry.img.setScale(rig.root.scaleX * flipZoom * (1 + sq), rig.root.scaleY * (1 - sq * 1.15));
+    // Fixed character scale for every combat pose, including the Pounce Finisher.
+    entry.img.setScale(MOVE.spriteScale * (st.facing < 0 ? -1 : 1), MOVE.spriteScale);
     rig.ghostSource = entry.img;
     rig.root.setAlpha(0);
     if (this.vg) this.vg.setAlpha(0);

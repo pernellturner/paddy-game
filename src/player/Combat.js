@@ -124,7 +124,7 @@ export class Combat {
     if (this.state === 'charge') this.pending = null;
 
     // High Time DMC follow-up: holding or tapping Jump springs Paddy right up after the launched enemy!
-    if (this.state === 'hit' && this.key === 'hightime' && this.elapsed >= 300 && this.elapsed <= 720
+    if (this.state === 'hit' && this.key === 'hightime' && this.elapsed >= this.move.cancelAt && this.elapsed <= this.move.frames.reduce((a, f) => a + f.duration, 0) - 1
       && (input.jumpHeld || this.p.wantsFollowUpJump)) {
       this.p.wantsFollowUpJump = false;
       this.p.jumpBufferUntil = 0;
@@ -256,8 +256,13 @@ export class Combat {
     const body = this.p.sprite.body;
     const windup = this.move.frames.filter((f) => f.phase === 'windup').reduce((a, f) => a + f.duration, 0);
     const strike = this.move.frames.filter((f) => f.phase === 'strike').reduce((a, f) => a + f.duration, 0);
-    this.lungeFrom = this.move.lungeOnStrike ? windup * 0.45 : 0;
-    this.lungeDur = this.move.lungeOnStrike ? windup * 0.55 + strike + 30 : windup + 75;
+    // All forward attack travel begins after the planted anticipation.
+    const initialWindup = this.move.frames[0].phase === 'windup' ? this.move.frames[0].duration : 0;
+    this.initialWindup = initialWindup;
+    this.entryVelocity = body.velocity.x;
+    this.lungeFrom = initialWindup;
+    if (this.key === 'roundtrip') this.lungeFrom = initialWindup + 120;
+    this.lungeDur = this.move.mega ? 310 : Math.max(160, (this.move.frames[1]?.duration || 120) + 40);
     if (this.move.air) {
       this.hanging = this.hangs < COMBO.maxHangs;
       if (this.hanging) {
@@ -311,7 +316,7 @@ export class Combat {
       if (this.move.mega && this.phase === 'recover' && prev && prev.phase === 'strike') {
         dust(this.scene, this.p.sprite.x, this.p.sprite.y, -this.p.facing, 8);
       }
-      if (this.move.dmc && !this.dashFxDone && this.elapsed >= 45) {
+      if (this.move.dmc && !this.dashFxDone && this.elapsed >= this.initialWindup) {
         this.dashFxDone = true;
         speedLines(this.scene, this.p.sprite.x - this.p.facing * 20, this.p.sprite.y - 36, this.p.facing, 7, 0xffe08a);
       }
@@ -342,8 +347,8 @@ export class Combat {
       this._lungeSlamMotion(ms);
     } else if (!this.move.air && this.move.lunge && onFloor) {
       // Standard & Mega Pounce Claw forward root-motion lunge
-      const u = (this.elapsed - this.lungeFrom) / this.lungeDur;
-      const want = this.move.lunge * easeOutCubic(u);
+      const u = clamp01((this.elapsed - this.lungeFrom) / this.lungeDur);
+      const want = this.move.lunge * (u * u * (3 - 2 * u));
       const step = want - this.lungeMoved;
       if (step > 0) {
         this.lungeMoved = want;
@@ -356,7 +361,7 @@ export class Combat {
     const isLunge = !!this.move.lungeSlam;
     const isZoom = !!this.move.zigzag;
     const fastMove = isMega || isZoom || this.move.heavy || this.move.hop || this.key === 'twirl' || this.key === 'tailflip' || this.phase === 'strike';
-    if (fastMove && this.phase !== 'recover') {
+    if (fastMove && (this.phase === 'strike' || this.frameSpec.dash || this.frameSpec.spinLead)) {
       this.ghostT -= ms;
       if (this.ghostT <= 0) {
         this.ghostT = isMega ? 16 : (isZoom ? 22 : (this.move.dmc ? 34 : (isLunge ? 46 : (this.move.heavy ? 34 : 52))));
@@ -378,25 +383,25 @@ export class Combat {
     const entry = Math.max(0, this.entryVx || 0);
     let v;
     const dmc = !!this.move.dmc;
-    const tCoil = dmc ? 103 : 126;
-    const tSlam = dmc ? 563 : 586;
-    const tSkid = dmc ? 682 : 698;
+    const frames = this.move.frames;
+    const tCoil = frames[0].duration;
+    const tSlam = tCoil + frames[1].duration;
+    const tSkid = tSlam + frames[2].duration;
     if (t < tCoil) {
-      v = entry * (1 - 0.45 * sm(t / tCoil)) + 60;
+      // Plant and coil: carry incoming speed smoothly down to a stop.
+      body.setVelocityX(this.entryVelocity * (1 - sm(t / tCoil)));
+      return;
     } else if (t < tSlam) {
       const u = (t - tCoil) / (tSlam - tCoil);
-      const top = dmc ? 780 : 650;
-      const low = 310;
-      // fast launch, easing off toward the slam
-      v = top - (top - low) * (1 - Math.pow(1 - u, 1.6)) * 0.55;
-      v = Math.max(v, entry);
+      const top = dmc ? 740 : 650;
+      v = u < 0.3 ? top * sm(u / 0.3) : top - (top - 360) * sm((u - 0.3) / 0.7);
     } else if (t < tSkid) {
       const u = (t - tSlam) / (tSkid - tSlam);
-      v = 310 - 130 * sm(u);
+      v = 360 - 160 * sm(u);
     } else {
       if (this.skidFrom === null) this.skidFrom = body.velocity.x * this.p.facing;
-      const u = (t - tSkid) / 440;
-      v = this.skidFrom * (1 - sm(u)) + 40 * sm(u);
+      const u = (t - tSkid) / 150;
+      v = this.skidFrom * (1 - sm(u));
     }
     // Close in on an enemy ahead: ease the drive down so the downward cleave lands
     // ON him instead of sailing past before the paw comes down.
@@ -414,7 +419,7 @@ export class Combat {
       }
     }
     // connected: keep gliding slightly through on the slide-through, then settle
-    if (this.slamSlow) v *= (this.move.dmc ? (t < 820 ? 0.62 : 0.4) : 0.35);
+    if (this.slamSlow) v *= (this.move.dmc ? (t < tSkid ? 0.62 : 0.4) : 0.35);
     body.setVelocityX(v * this.p.facing);
   }
 

@@ -219,19 +219,33 @@ export class Paddy {
     this.squashUntil = 0;
     this.variableJump = true;
     if (isDouble) {
-      this.airHikeAt = time;
-      this.djStart = time;
-      this.djUntil = this.djStart + this.djDuration;
-      this.djFromVy = this.sprite.body.velocity.y;
-      this.djToVy = velocity;
+      this.djUntil = 0;
       this.variableJump = false; // second jump is a fixed, eased boost
-      this._puff();
+      this._prepareAcro('air', time, () => {
+        const now = this.now;
+        this.airHikeAt = now;
+        this.djStart = now;
+        this.djUntil = this.djStart + this.djDuration;
+        this.djFromVy = this.sprite.body.velocity.y;
+        this.djToVy = velocity;
+        this.variableJump = false;
+        this._puff();
+      });
     } else {
       this.djUntil = 0;
       this.sprite.body.setVelocityY(velocity);
       this.takeoffUntil = time + MOVE.takeoffTime;
       dust(this.scene, this.sprite.x, this.sprite.y, 0, 3, 0xe8dcc4);
     }
+  }
+
+  _prepareAcro(kind, time, launch) {
+    // Clear any previous aerial animation while gathering for the next one.
+    this.airHikeAt = -99999;
+    this.enemyStepAt = -99999;
+    this.wallKickAt = -99999;
+    this.acroPending = { kind, start: time, launch,
+      vx: this.sprite.body.velocity.x, vy: this.sprite.body.velocity.y };
   }
 
   _puff() {
@@ -272,6 +286,7 @@ export class Paddy {
 
     // --- Landing -----------------------------------------------------------
     if (onFloor) {
+      if (this.acroPending) this.acroPending = null;
       this.canDouble = true;
       this.coyoteUntil = time + MOVE.coyoteTime;
       if (!this.wasOnFloor) {
@@ -357,7 +372,16 @@ export class Paddy {
     }
 
     // --- Jump, Wall Kick & DMC Enemy Step ----------------------------------
-    const wantsJump = time <= this.jumpBufferUntil;
+    if (this.acroPending) {
+      const p = this.acroPending;
+      if (dodge.active) {
+        this.acroPending = null;
+      } else if (time - p.start >= 180) {
+        this.acroPending = null;
+        p.launch();
+      }
+    }
+    const wantsJump = time <= this.jumpBufferUntil && !this.acroPending;
     const inDouble = time < this.djUntil;
     // 1. DMC Enemy Step: pressing Jump in the air while touching/above an enemy
     //    bounces Paddy off its head, cancels air attacks, and refreshes Air Hike!
@@ -372,11 +396,14 @@ export class Paddy {
         combat.cancel(time);
         combat.hangs = 0;
         this.canDouble = true; // refreshes Air Hike!
-        this.enemyStepAt = time;
+        this.enemyStepAt = -99999;
         this.variableJump = false;
-        body.setVelocityY(-445);
-        body.setVelocityX(this.facing * 65);
-        this.scene.onEnemyStep(stepTarget, this.sprite.x, this.sprite.y);
+        this._prepareAcro('enemy', time, () => {
+          this.enemyStepAt = this.now;
+          body.setVelocityY(-445);
+          body.setVelocityX(this.facing * 65);
+          this.scene.onEnemyStep(stepTarget, this.sprite.x, this.sprite.y);
+        });
       }
     }
     // 2. Cat Wall Kick: Jump while touching a wall kicks off in a flip!
@@ -392,13 +419,17 @@ export class Paddy {
       combat.cancel(time);
       combat.hangs = 0;
       this.canDouble = true; // refreshes Air Hike!
-      this.wallKickAt = time;
+        this.wallKickAt = -99999;
       this.variableJump = false;
-      this.setFacing(kickDir);
-      body.setVelocityX(kickDir * 440);
-      body.setVelocityY(-615);
-      dust(this.scene, this.sprite.x + activeWallDir * 22, this.sprite.y - 26, kickDir, 7, 0xffe8a0);
+      this._prepareAcro('wall', time, () => {
+        this.wallKickAt = this.now;
+        this.wallSlide = false;
+        this.setFacing(kickDir);
+        body.setVelocityX(kickDir * 440);
+        body.setVelocityY(-615);
+        dust(this.scene, this.sprite.x + activeWallDir * 22, this.sprite.y - 26, kickDir, 7, 0xffe8a0);
       if (this.scene.onWallKick) this.scene.onWallKick(this.sprite.x, this.sprite.y);
+        });
     }
     // 3. Standard Jump & Air Hike double-jump
     const jumpBlocked = dodge.active || (combat.active && !combat.canCancel());
@@ -428,6 +459,13 @@ export class Paddy {
     }
     if (body.velocity.y >= 0 && time >= this.djUntil) this.variableJump = false;
 
+    if (this.acroPending) {
+      const p = this.acroPending;
+      const u = Phaser.Math.Clamp((time - p.start) / 180, 0, 1);
+      const remain = 1 - u * u * (3 - 2 * u);
+      body.setVelocity(p.vx * remain, p.vy * remain * 0.5);
+    }
+
     // --- Combat ------------------------------------------------------------
     const wasCombatActive = combat.active;
     if (!dodge.active) combat.update(time, dt, input, onFloor);
@@ -441,7 +479,8 @@ export class Paddy {
     }
     // Blend walk/run into an attack: bleed speed off smoothly across the wind-up.
     if (combat.active && combat.state === 'hit' && combat.windupEase && combat.phase === 'windup' && onFloor) {
-      body.setVelocityX(body.velocity.x * Math.pow(0.02, dt / 0.22));
+      const u = Phaser.Math.Clamp(combat.elapsed / Math.max(1, combat.initialWindup), 0, 1);
+      body.setVelocityX(combat.entryVelocity * (1 - u * u * (3 - 2 * u)));
     }
 
     const wantCrouch = onFloor && input.crouch && !wantsJump && !combat.active && !dodge.active;
@@ -479,6 +518,20 @@ export class Paddy {
         const k = Math.min(1, dt / 0.07);
         vx = body.velocity.x + (target - body.velocity.x) * k * 0.55 + (vx - body.velocity.x) * k * 0.45;
       }
+      // Ground attacks own their velocity; the stick must not undo the eased slowdown.
+      if (combat.active && combat.state === 'hit' && onFloor && combat.move && !combat.move.air) {
+        const u = Phaser.Math.Clamp(combat.elapsed / Math.max(1, combat.initialWindup), 0, 1);
+        vx = combat.phase === 'windup' && !combat.frameSpec.dash
+          ? combat.entryVelocity * (1 - u * u * (3 - 2 * u))
+          : 0;
+      } else if (combat.active && combat.state === 'charge' && onFloor) {
+        vx *= Math.exp(-dt / 0.12);
+      }
+      if (this.acroPending) {
+        const p = this.acroPending;
+        const u = Phaser.Math.Clamp((time - p.start) / 180, 0, 1);
+        vx = p.vx * (1 - u * u * (3 - 2 * u));
+      }
       body.setVelocityX(vx);
       if (combat.active && combat.move && combat.move.lungeSlam && combat.state === 'hit' && onFloor) {
         combat._lungeSlamMotion(0); // the lunge owns his speed; don't let running drag it
@@ -493,7 +546,8 @@ export class Paddy {
     let maxFall = (combat.state === 'hit' && combat.move && combat.move.meteor) ? 1250 : MOVE.maxFallSpeed;
     if (!onFloor) {
       const hang = combat.gravityMul();
-      if (dodge.active && dodge.air) gMul = 0;
+      if (this.acroPending) gMul = 0;
+      else if (dodge.active && dodge.air) gMul = 0;
       else if (hang !== null) gMul = hang;
       else if (time < this.djUntil) gMul = 1;
       else if (input.crouch && body.velocity.y > -100) {
@@ -626,6 +680,7 @@ export class Paddy {
       wallKickT: this.wallKickAt > 0 ? (now - this.wallKickAt) / 1000 : -1,
       airHikeT: this.airHikeAt > 0 ? (now - this.airHikeAt) / 1000 : -1,
       enemyStepT: this.enemyStepAt > 0 ? (now - this.enemyStepAt) / 1000 : -1,
+      acroPrep: this.acroPending ? { kind: this.acroPending.kind, elapsed: now - this.acroPending.start } : null,
       landSquash: (now < this.squashUntil && this.squashDuration > 0) ? this.squashAmount * Math.sin(Math.max(0, Math.min(1, 1 - (this.squashUntil - now) / this.squashDuration)) * Math.PI) : 0,
       snapTurn: this.dodge.active || c.state === 'hit' || this.wallSlide,
     });

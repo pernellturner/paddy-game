@@ -60,7 +60,11 @@ export class TestLevel extends Phaser.Scene {
     this.events.on('postupdate', (time, delta) => {
       this.paddy.syncView();
       this._updateCamera(Math.min(delta, 50) / 1000);
+      this._enforceLayers();
     });
+    // Enforce ordering again immediately before rendering, after tweens and hit-stop.
+    this.game.events.on('prerender', this._enforceLayers, this);
+    this.events.once('shutdown', () => this.game.events.off('prerender', this._enforceLayers, this));
 
     this.inputState = new InputState();
     hookKeyboard(this, this.inputState);
@@ -77,6 +81,20 @@ export class TestLevel extends Phaser.Scene {
       if (!bounced) this.cameras.main.shake(60, 0.002);
     });
     this._exposeDebug();
+  }
+
+  _enforceLayers() {
+    if (!this.paddy || !this.enemies) return;
+    for (const e of this.enemies) {
+      if (e.sprite.depth !== 8) e.sprite.setDepth(8);
+    }
+    const a = this.paddy.anim;
+    const layers = [this.paddy.view, a.rig.root, a.vg, a.vj, a.vs,
+      ...(a.vcImgs || []).map((o) => o.img),
+      ...Object.values(a.va || {}).map((o) => o.img)];
+    for (const o of layers) {
+      if (o && o.depth < 12) o.setDepth(12);
+    }
   }
 
   _snapCamera() {

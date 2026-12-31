@@ -361,9 +361,11 @@ export class Enemy {
       fps = 10;
     }
     const koSeq = this.kind === 'bulldog' ? [0, 2, 2, 3] : [0, 1, 2, 3];
+    // The bulldog's airborne drawings tumble inconsistently; use one readable
+    // knocked-back pose while moving through the air, following its arc.
     const idx = act === 'ko'
       ? koSeq[Math.min(3, Math.floor((this.stateTime / KO_DIZZY_MS) * 4))]
-      : Math.floor((this.animTime / 1000) * fps) % 4;
+      : (act === 'air' && this.kind === 'bulldog' ? 0 : Math.floor((this.animTime / 1000) * fps) % 4);
     const key = this.spec.prefix + act + '_0' + idx;
     if (this.scene.textures.exists(key)) this.sprite.setTexture(key);
 
@@ -372,6 +374,7 @@ export class Enemy {
     this.sprite.setPosition(this.x, clampedY);
     // Source art faces right; flipX when facing left
     this.sprite.setFlipX(this.facing < 0);
+    this.sprite.setDepth(8);
 
     const hAbove = Math.max(0, WORLD.groundTop - this.bottom);
     const shScale = Math.max(0.35, 1 - hAbove / 280);
