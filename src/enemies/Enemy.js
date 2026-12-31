@@ -1,7 +1,7 @@
 import { WORLD } from '../config.js';
 import { dust, starPoof, shockwave } from '../fx/HitFx.js';
 
-const GRAVITY = 1520;
+const GRAVITY = 1360;
 const GROUND_FRICTION = 2300;
 const AIR_DRAG = 0.65;
 const SLAM_BOUNCE = 0.58;   // high, readable bounce when slammed into the ground
@@ -141,7 +141,9 @@ export class Enemy {
 
     const wasAir = this.airborne;
     const k = wasAir ? move.airKnock : move.knock;
-    this.vx = dir * k.x;
+    // Keep knockback lively without sending enemies off-screen too fast
+    const maxVx = move.mega ? 620 : (wasAir ? 260 : 420);
+    this.vx = dir * Math.min(Math.abs(k.x), maxVx) * Math.sign(k.x || 1);
     this.vy = k.y;
     this.facing = -dir; // face Paddy when hit
     this.warn.setVisible(false);
@@ -149,7 +151,7 @@ export class Enemy {
     if (wasAir) this.juggles += 1;
     else this.juggles = 0;
     if (wasAir && this.vy < 0) {
-      this.vy *= Math.max(0.7, 1 - this.juggles * 0.04);
+      this.vy *= Math.max(0.78, 1 - this.juggles * 0.03);
     }
 
     this.slammed = !!(move.endHang && this.vy > 200);

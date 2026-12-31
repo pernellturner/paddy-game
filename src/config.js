@@ -190,7 +190,7 @@ export const MOVES = {
     knock: { x: 120, y: -45 },
     airKnock: { x: 95, y: -320 },
     hitStop: 55, shake: 0.004, shakeTime: 60, style: 12, pitch: 1.0,
-    windowOpen: 85, cancelAt: 125, next: 'swipe2', branch: 'twirl',
+    windowOpen: 85, cancelAt: 125, next: 'swipe2', branch: 'million',
   },
   // Hit 2 — Rising Rake: low coil -> 2-frame fast upward rake -> launches enemy high!
   swipe2: {
@@ -206,7 +206,7 @@ export const MOVES = {
     knock: { x: 95, y: -610 },
     airKnock: { x: 80, y: -450 },
     hitStop: 68, shake: 0.005, shakeTime: 70, style: 14, pitch: 1.15,
-    windowOpen: 90, cancelAt: 130, next: 'swipe3', branch: 'zoomies',
+    windowOpen: 90, cancelAt: 130, next: 'swipe3', branch: 'roundtrip',
   },
   // Hit 3 — Pounce Finisher: coiled anticipation -> big forward leap & pounce -> held skid follow-through
   swipe3: {
@@ -223,7 +223,7 @@ export const MOVES = {
     knock: { x: 680, y: -380 },
     airKnock: { x: 540, y: -300 },
     hitStop: 105, shake: 0.010, shakeTime: 140, style: 24, pitch: 0.8, heavy: true, speedLines: true,
-    windowOpen: 210, cancelAt: 245, next: 'swipe1',
+    windowOpen: 210, cancelAt: 245, next: 'swipe1', branch: 'zoomies',
   },
   // Short hold release: Sky Launcher
   launcher: {
@@ -340,8 +340,8 @@ export const MOVES = {
     lunge: 256,
     hitbox: { x: -120, y: -155, w: 300, h: 165 },
     arc: { x: 60, y: -80, rx: 66, ry: 118, from: -108, to: 74, width: 36, color: 0xffffff, mid: 0xffe27a, glow: 0xffb020, double: true },
-    knock: { x: 600, y: -260 },
-    airKnock: { x: 440, y: -280 },
+    knock: { x: 260, y: -175 },
+    airKnock: { x: 220, y: -240 },
     hitStop: 95, shake: 0.012, shakeTime: 150, style: 26, pitch: 0.8, heavy: true, speedLines: true,
     windowOpen: 330, cancelAt: 372, next: 'dmc_trickster',
   },
@@ -388,60 +388,190 @@ export const MOVES = {
     lunge: 226,
     hitbox: { x: -120, y: -150, w: 295, h: 160 },
     arc: { x: 58, y: -78, rx: 62, ry: 112, from: -105, to: 72, width: 34, color: 0xffffff, mid: 0xffe688, glow: 0xffb336, double: true },
-    knock: { x: 560, y: -230 },
-    airKnock: { x: 420, y: -260 },
+    knock: { x: 280, y: -210 },
+    airKnock: { x: 230, y: -260 },
     hitStop: 85, shake: 0.011, shakeTime: 140, style: 22, pitch: 0.82, heavy: true, speedLines: true,
     windowOpen: 330, cancelAt: 372, next: 'swipe2',
   },
-  // Air 1 — Air Swipe: crisp downward-forward aerial crescent
+  // Branch after Hit 1 (pause then tap): MILLION SWIPES (DMC Million Stab flurry!)
+  // Multi-hit rapid alternating paw flurry; a nicely-timed tap adds the big finisher.
+  million: {
+    label: 'Million Swipes',
+    multi: true,
+    frames: [
+      G('kt_swipe_g_00', 48, 'windup', { angle: -4, sx: 1.08, sy: 0.92 }),
+      G('kt_swipe_g_03', 56, 'strike', { angle: 4, sx: 1.12, sy: 0.92,
+        hit: { knock: { x: 18, y: -18 }, airKnock: { x: 14, y: -240 }, hitStop: 28 } }),
+      G('kt_swipe_g_02', 32, 'recover'),
+      G('kt_swipe_g_03', 56, 'strike', { angle: 5, sx: 1.14, sy: 0.90,
+        hit: { knock: { x: 18, y: -18 }, airKnock: { x: 14, y: -240 }, hitStop: 28 } }),
+      G('kt_swipe_g_02', 32, 'recover'),
+      G('kt_swipe_g_03', 56, 'strike', { angle: 4, sx: 1.14, sy: 0.90,
+        hit: { knock: { x: 18, y: -18 }, airKnock: { x: 14, y: -240 }, hitStop: 28 } }),
+      G('kt_swipe_g_02', 32, 'recover'),
+      G('kt_swipe_g_03', 62, 'strike', { angle: 6, sx: 1.16, sy: 0.90,
+        hit: { knock: { x: 24, y: -26 }, airKnock: { x: 18, y: -260 }, hitStop: 34 } }),
+      G('kt_swipe_g_04', 120, 'recover'),
+    ],
+    lunge: 32,
+    hitbox: { x: 8, y: -102, w: 150, h: 100 },
+    arc: { x: 24, y: -42, rx: 104, ry: 52, from: -95, to: 55, width: 22, color: 0xffffff, mid: 0xffe688, glow: 0xffbc3b },
+    knock: { x: 20, y: -20 },
+    airKnock: { x: 16, y: -240 },
+    hitStop: 30, shake: 0.003, shakeTime: 45, style: 9, pitch: 1.28,
+    windowOpen: 210, cancelAt: 340, next: 'million_finisher', branch: 'hightime',
+  },
+  // Timed tap at the end of Million Swipes -> big rear-up thrust with gold burst!
+  million_finisher: {
+    label: 'Million Finisher',
+    frames: [
+      G('kt_swipe_g_01', 90, 'windup', { angle: -8, sx: 0.96, sy: 1.06 }),
+      G('kt_swipe_g_03', 85, 'strike', { angle: 8, sx: 1.20, sy: 0.86 }),
+      G('kt_swipe_g_04', 180, 'recover', { angle: 0 }),
+    ],
+    lunge: 84,
+    lungeOnStrike: true,
+    hitbox: { x: 0, y: -115, w: 175, h: 112 },
+    arc: { x: 34, y: -46, rx: 120, ry: 68, from: -115, to: 65, width: 32, color: 0xffffff, mid: 0xffe688, glow: 0xffb336, double: true },
+    knock: { x: 300, y: -210 },
+    airKnock: { x: 220, y: -280 },
+    hitStop: 95, shake: 0.010, shakeTime: 130, style: 24, pitch: 0.82, heavy: true, speedLines: true,
+    windowOpen: 195, cancelAt: 235, next: 'swipe1',
+  },
+  // Pull down + Swipe on ground (or short hold release): HIGH TIME launcher!
+  // Knocks enemy straight up; hold or tap Jump in the window to spring up with them!
+  hightime: {
+    label: 'High Time',
+    highTime: true,
+    frames: [
+      G('k_jump_00', 55, 'windup', { sx: 1.14, sy: 0.84 }),
+      G('k_jump_02', 95, 'strike', { sx: 0.92, sy: 1.16 }),
+      G('k_jump_03', 250, 'recover'),
+    ],
+    lunge: 28,
+    hitbox: { x: -6, y: -165, w: 144, h: 165 },
+    arc: { x: 34, y: -68, rx: 72, ry: 108, from: 90, to: -95, width: 28, color: 0xffffff, mid: 0xffe688, glow: 0xffb336 },
+    knock: { x: 40, y: -640 },
+    airKnock: { x: 30, y: -500 },
+    hitStop: 82, shake: 0.008, shakeTime: 105, style: 22, pitch: 1.32, speedLines: true,
+    windowOpen: 165, cancelAt: 210, next: 'swipe1',
+  },
+  // Branch after Hit 2 (pause then tap): TAIL ROUND TRIP!
+  // Spinning tail-whirl cartwheel on front paws (2 hits), then lands cleanly.
+  roundtrip: {
+    label: 'Tail Round Trip',
+    multi: true,
+    frames: [
+      G('k_spin_01', 55, 'windup', { sx: 1.10, sy: 0.88 }),
+      G('k_spin_02', 95, 'strike', {
+        hit: { knock: { x: 55, y: -120 }, airKnock: { x: 40, y: -320 }, hitStop: 48 } }),
+      G('k_spin_03', 35, 'recover'),
+      G('k_spin_04', 95, 'strike', {
+        hit: { knock: { x: 140, y: -420 }, airKnock: { x: 95, y: -440 }, hitStop: 76, heavy: true } }),
+      G('kt_swipe_g_04', 155, 'recover'),
+    ],
+    lunge: 64,
+    hitbox: { x: -90, y: -122, w: 220, h: 122 },
+    arc: { x: 8, y: -54, rx: 98, ry: 68, from: -210, to: 155, width: 28, color: 0xffffff, mid: 0xffe688, glow: 0xffbc3b },
+    knock: { x: 140, y: -380 },
+    airKnock: { x: 95, y: -420 },
+    hitStop: 68, shake: 0.007, shakeTime: 90, style: 22, pitch: 1.18, speedLines: true,
+    windowOpen: 295, cancelAt: 335, next: 'swipe3', branch: 'zoomies',
+  },
+  // Aerial Rave 1-4: 4-hit mid-air claw combo, always airborne, keeping juggled enemies floating!
   air1: {
-    label: 'Air Swipe',
+    label: 'Aerial Rave 1',
     air: true,
     frames: [
-      G('kt_swipe_a_00', 46, 'windup', { angle: -8, sx: 1.06, sy: 0.94 }),
-      G('kt_swipe_a_03', 45, 'strike', { angle: 9, sx: 1.12, sy: 0.91 }),
-      G('kt_swipe_a_04', 120, 'recover', { angle: 2 }),
+      G('kt_swipe_a_00', 44, 'windup', { angle: -6, sx: 1.06, sy: 0.94 }),
+      G('kt_swipe_a_03', 52, 'strike', { angle: 6, sx: 1.12, sy: 0.91 }),
+      G('kt_swipe_a_04', 115, 'recover', { angle: 2 }),
     ],
-    hitbox: { x: 0, y: -120, w: 142, h: 124 },
-    arc: { x: 32, y: -48, rx: 88, ry: 72, from: -95, to: 58, width: 25, color: 0xffffff, mid: 0xffe688, glow: 0xffbc3b },
-    knock: { x: 120, y: -250 },
-    airKnock: { x: 55, y: -410 },
-    hitStop: 55, shake: 0.004, shakeTime: 60, style: 14, pitch: 1.1,
-    windowOpen: 82, cancelAt: 115, next: 'tailflip',
+    hitbox: { x: -4, y: -126, w: 156, h: 132 },
+    arc: { x: 32, y: -48, rx: 88, ry: 64, from: -85, to: 52, width: 24, color: 0xffffff, mid: 0xffe688, glow: 0xffbc3b },
+    knock: { x: 65, y: -300 },
+    airKnock: { x: 24, y: -270 },
+    hitStop: 48, shake: 0.004, shakeTime: 55, style: 13, pitch: 1.12,
+    windowOpen: 72, cancelAt: 102, next: 'air2',
   },
-  // Air 2 — TAIL-WHIP BACKFLIP: acrobatic cat backflip tail-whip! Chains off Air Swipe / Rising Rake!
-  tailflip: {
-    label: 'Tail-Whip Flip',
+  air2: {
+    label: 'Aerial Rave 2',
     air: true,
     frames: [
-      G('k_jump_03', 45, 'windup', { angle: -18, sx: 0.92, sy: 1.12 }),
-      G('kt_swipe_a_03', 65, 'strike', { spin: -360, sx: 0.96, sy: 1.12 }),
-      G('kt_swipe_a_04', 130, 'recover', { angle: -6 }),
+      G('kt_swipe_a_00', 44, 'windup', { angle: -10, sx: 1.04, sy: 0.96 }),
+      G('kt_swipe_a_03', 54, 'strike', { angle: -8, sx: 1.10, sy: 0.94 }),
+      G('kt_swipe_a_04', 115, 'recover', { angle: 0 }),
     ],
-    hitbox: { x: -24, y: -136, w: 162, h: 140 },
-    arc: { x: 18, y: -56, rx: 94, ry: 98, from: 115, to: -135, width: 28, color: 0xffffff, mid: 0xffe688, glow: 0xffbc3b },
-    knock: { x: 120, y: -320 },
-    airKnock: { x: 65, y: -490 },
-    hitStop: 70, shake: 0.006, shakeTime: 80, style: 18, pitch: 1.28, speedLines: true,
-    windowOpen: 95, cancelAt: 132, next: 'air3',
+    hitbox: { x: -4, y: -134, w: 158, h: 138 },
+    arc: { x: 30, y: -56, rx: 84, ry: 82, from: 70, to: -85, width: 24, color: 0xffffff, mid: 0xffe688, glow: 0xffbc3b },
+    knock: { x: 60, y: -340 },
+    airKnock: { x: 24, y: -275 },
+    hitStop: 50, shake: 0.004, shakeTime: 60, style: 15, pitch: 1.22,
+    windowOpen: 74, cancelAt: 104, next: 'air3_rave',
   },
-  // Air 3 — Spin Slam: hand-drawn 360° somersault -> fast dive -> heavy downward slam + ground shockwave!
-  air3: {
-    label: 'Spin Slam',
+  air3_rave: {
+    label: 'Aerial Rave 3',
     air: true,
     frames: [
-      G('k_jump_03', 125, 'windup', { spin: -360, sx: 0.90, sy: 0.90 }),
-      G('kt_swipe_a_03', 65, 'strike', { angle: 20, sx: 1.18, sy: 0.86 }),
-      G('kt_swipe_a_04', 145, 'recover', { angle: 8 }),
+      G('k_jump_03', 46, 'windup', { angle: -12, sx: 0.96, sy: 1.08 }),
+      G('kt_swipe_a_03', 58, 'strike', { angle: -14, sx: 1.08, sy: 0.96 }),
+      G('kt_swipe_a_04', 120, 'recover', { angle: -2 }),
     ],
-    hitbox: { x: -24, y: -130, w: 174, h: 152 },
-    arc: { x: 22, y: -44, rx: 106, ry: 96, from: -170, to: 120, width: 32, color: 0xffffff, mid: 0xffe688, glow: 0xffb336, double: true },
-    knock: { x: 460, y: -200 },
-    airKnock: { x: 140, y: 780 },
-    hitStop: 110, shake: 0.011, shakeTime: 150, style: 24, pitch: 0.85, heavy: true, speedLines: true,
+    hitbox: { x: -8, y: -142, w: 164, h: 144 },
+    arc: { x: 28, y: -62, rx: 86, ry: 96, from: 85, to: -105, width: 26, color: 0xffffff, mid: 0xffe688, glow: 0xffbc3b },
+    knock: { x: 60, y: -360 },
+    airKnock: { x: 26, y: -280 },
+    hitStop: 56, shake: 0.005, shakeTime: 68, style: 17, pitch: 1.32,
+    windowOpen: 78, cancelAt: 108, next: 'air4_rave',
+  },
+  air4_rave: {
+    label: 'Aerial Rave 4',
+    air: true,
+    frames: [
+      G('kt_swipe_a_00', 48, 'windup', { angle: -6, sx: 1.08, sy: 0.92 }),
+      G('kt_swipe_a_03', 68, 'strike', { angle: 12, sx: 1.18, sy: 0.88 }),
+      G('kt_swipe_a_04', 150, 'recover', { angle: 2 }),
+    ],
+    hitbox: { x: -12, y: -138, w: 176, h: 146 },
+    arc: { x: 32, y: -48, rx: 104, ry: 88, from: -125, to: 75, width: 32, color: 0xffffff, mid: 0xffe688, glow: 0xffb336, double: true },
+    knock: { x: 180, y: -260 },
+    airKnock: { x: 90, y: -250 },
+    hitStop: 88, shake: 0.009, shakeTime: 120, style: 24, pitch: 0.92, heavy: true, speedLines: true,
+    windowOpen: 145, cancelAt: 175, next: 'air1',
+  },
+  // Pull down + Swipe in the air: METEOR POUNCE (Helm Breaker)!
+  // Fast downward plunge -> explosive ground burst on landing!
+  meteor: {
+    label: 'Meteor Pounce',
+    air: true,
+    meteor: true,
+    frames: [
+      G('k_jump_03', 75, 'windup', { sx: 0.92, sy: 1.08 }),
+      G('kt_swipe_a_03', 620, 'strike', { angle: 16, sx: 1.10, sy: 0.92 }),
+    ],
+    hitbox: { x: -24, y: -116, w: 168, h: 138 },
+    arc: { x: 20, y: -36, rx: 72, ry: 96, from: -105, to: 75, width: 28, color: 0xffffff, mid: 0xffe688, glow: 0xffb336 },
+    knock: { x: 120, y: 760 },
+    airKnock: { x: 95, y: 860 },
+    hitStop: 72, shake: 0.008, shakeTime: 100, style: 20, pitch: 0.9, speedLines: true,
     endHang: true,
-    diveVy: 1040,
-    windowOpen: 215, cancelAt: 240, next: 'air1',
+    diveVy: 1060,
+    windowOpen: 500, cancelAt: 550, next: 'swipe1',
+  },
+  // Automatic ground impact burst when Meteor Pounce hits the floor!
+  meteor_burst: {
+    label: 'Meteor Pounce',
+    frames: [
+      G('kt_swipe_g_03', 105, 'strike', { sx: 1.22, sy: 0.80 }),
+      G('kt_swipe_g_04', 250, 'recover'),
+    ],
+    lunge: 0,
+    hitbox: { x: -115, y: -118, w: 250, h: 124 },
+    arc: { x: 10, y: -24, rx: 118, ry: 44, from: -175, to: -5, width: 32, color: 0xffffff, mid: 0xffe688, glow: 0xffb336, double: true },
+    knock: { x: 160, y: -340 },
+    airKnock: { x: 110, y: 820 },
+    hitStop: 105, shake: 0.013, shakeTime: 165, style: 26, pitch: 0.78, heavy: true, speedLines: true,
+    windowOpen: 210, cancelAt: 245, next: 'swipe1',
   },
 };
 
@@ -459,23 +589,25 @@ export const COMBO = {
   powerStage3: 1180,
   groundMoveMul: 0.15,
   airMoveMul: 0.55,
-  hangGravityMul: 0.06, // extra acrobatic air hang!
-  hangLift: -135,       // punchy upward pop per aerial hit!
-  maxHangs: 7,
+  hangGravityMul: 0.05, // extra acrobatic air hang!
+  hangLift: -75,       // punchy upward pop per aerial hit!
+  maxHangs: 9,
 };
 
 export const STYLE = {
   ranks: [
-    { letter: 'D', word: 'Dandy', at: 0, color: '#9fb4c4' },
-    { letter: 'C', word: 'Cool', at: 50, color: '#8fd3ff' },
-    { letter: 'B', word: 'Bravo', at: 120, color: '#9ff0a8' },
-    { letter: 'A', word: 'Awesome', at: 210, color: '#ffd76a' },
-    { letter: 'S', word: 'Stylish!', at: 320, color: '#ff8ac2' },
+    { word: 'Nice!', at: 0, color: '#9ee6ff' },
+    { word: 'Cool!', at: 45, color: '#9ff0a8' },
+    { word: 'Fluffy!', at: 100, color: '#ffe066' },
+    { word: 'Purr-fect!', at: 165, color: '#ff9f68' },
+    { word: 'Super Paddy!!', at: 240, color: '#ff73c6' },
   ],
-  max: 420,
-  decayDelay: 900,
-  decayPerSec: 70,
-  dropAfter: 2200,
-  repeatPenalty: 0.5,
-  airBonus: 1.4,
+  max: 340,
+  decayDelay: 1200,
+  decayPerSec: 48,
+  dropAfter: 3200,
+  varietyBonus: 1.25,
+  repeatPenalty: 0.35,
+  repeatDrop: 12,
+  airBonus: 1.35,
 };

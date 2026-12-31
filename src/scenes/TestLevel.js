@@ -26,8 +26,8 @@ export class TestLevel extends Phaser.Scene {
       new PracticeTarget(this, 445, 'straw'),
     ];
     this.enemies = [
-      new Enemy(this, 1420, 'bulldog', 5),
-      new Enemy(this, 1960, 'possum', 6),
+      new Enemy(this, 1420, 'bulldog', 12),
+      new Enemy(this, 1960, 'possum', 10),
     ];
     this.enemyAutoAI = true;
     this.hideHud = new URLSearchParams(location.search).get('hud') === '0';

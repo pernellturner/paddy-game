@@ -1,6 +1,6 @@
 import { MOVES, COMBO, DODGE } from '../config.js';
 import { whoosh, chargeTick } from '../audio/Sfx.js';
-import { slashArc, afterimage, dust, speedLines, ChargeRing } from '../fx/HitFx.js';
+import { slashArc, afterimage, dust, speedLines, ChargeRing, shockwave } from '../fx/HitFx.js';
 
 function clamp01(v) {
   return Math.max(0, Math.min(1, v));
@@ -90,6 +90,14 @@ export class Combat {
 
   onLand(now) {
     this.hangs = 0;
+    if (this.state === 'hit' && this.key === 'meteor') {
+      const s = this.p.sprite;
+      shockwave(this.scene, s.x, s.y);
+      dust(this.scene, s.x, s.y, 0, 9);
+      this.scene.cameras.main.shake(150, 0.011);
+      this._start('meteor_burst', now, { moveX: 0 });
+      return;
+    }
     if (this.move && this.move.air) {
       this.clear();
       this.lastKey = null;
@@ -107,7 +115,7 @@ export class Combat {
         if (onFloor) {
           if (stage >= 3) this._start('megaClaw', now, input);
           else if (stage >= 1) this._start('megaClawPartial', now, input);
-          else if (fullLauncher) this._start('launcher', now, input);
+          else if (fullLauncher) this._start('hightime', now, input);
         }
       }
       this.holdFrom = null;
@@ -115,9 +123,23 @@ export class Combat {
 
     if (this.state === 'charge') this.pending = null;
 
-    // Queued tap fires on cancel point or when free
+    // High Time DMC follow-up: holding or tapping Jump springs Paddy right up after the launched enemy!
+    if (this.state === 'hit' && this.key === 'hightime' && this.elapsed >= 125 && this.elapsed <= 320
+      && (input.jumpHeld || this.p.wantsFollowUpJump)) {
+      this.p.wantsFollowUpJump = false;
+      this.p.jumpBufferUntil = 0;
+      this.clear();
+      this.p.canDouble = true;
+      this.p.sprite.body.setVelocityY(-565);
+      this.p.sprite.body.setVelocityX(this.p.facing * 95);
+      dust(this.scene, this.p.sprite.x, this.p.sprite.y, 0, 5, 0xffe8a0);
+      return;
+    }
+
+    // Queued tap fires on cancel point, or immediately if Down+Swipe in air for Meteor Pounce
+    const wantMeteorNow = !onFloor && input.crouch && this.pending && this.state === 'hit' && this.key !== 'meteor' && this.elapsed >= 65;
     if (this.pending && this.state !== 'charge'
-      && (this.state === null || (this.canCancel() && !this.fumbled))) {
+      && (this.state === null || wantMeteorNow || (this.canCancel() && !this.fumbled))) {
       const tap = this.pending;
       this.pending = null;
       this._startNext(now, onFloor, input, tap);
@@ -187,6 +209,14 @@ export class Combat {
       key = onFloor ? COMBO.groundStart : COMBO.airStart;
     }
     if (!!MOVES[key].air === onFloor) key = onFloor ? COMBO.groundStart : COMBO.airStart;
+    // One-thumb directional specials: Pull down + Swipe on ground = High Time; in air = Meteor Pounce!
+    if (onFloor && input.crouch) {
+      key = 'hightime';
+      nice = false;
+    } else if (!onFloor && input.crouch) {
+      key = 'meteor';
+      nice = false;
+    }
     // Lunging Paw Slam: a Swipe tap during / right after a ground dodge, or while
     // sprinting (when it isn't continuing a combo). Never on a hold (that charges).
     if (onFloor) {
@@ -293,6 +323,10 @@ export class Combat {
     if (this.phase === 'strike' && !this.struck) {
       this.struck = true;
       this._onStrike();
+    }
+    if (this.move.meteor && this.phase === 'strike' && !onFloor) {
+      this.p.sprite.body.setVelocityY(this.move.diveVy || 1060);
+      this.p.sprite.body.setVelocityX(this.p.facing * 120);
     }
 
     // Zoomies back-and-forth zigzag multi-dash root motion!

@@ -1,33 +1,37 @@
 import { STYLE } from '../config.js';
 
 /**
- * The small combo counter + style rank in the top-right corner.
- * It is plain HTML on top of the game so it stays sharp and never shakes.
- * Points go up with each hit (more for mixing moves up), drain when you
- * stop, and the whole thing fades away when the combo ends.
+ * Small, family-friendly DMC-style rank in the top-right corner.
+ * Rises when you mix different moves, drops if you repeat one move
+ * or stop attacking, and pops cleanly when the rank climbs.
  */
 export class StyleMeter {
   constructor() {
     this.el = document.getElementById('style-meter');
-    this.hitsEl = document.getElementById('style-hits');
-    this.letterEl = document.getElementById('style-letter');
     this.wordEl = document.getElementById('style-word');
+    this.hitsEl = document.getElementById('style-hits');
     this.barEl = document.getElementById('style-bar-fill');
     this.points = 0;
     this.hits = 0;
-    this.rankIndex = -1;
-    this.lastHitAt = -99999;
     this.recent = [];
+    this.lastHitAt = -99999;
+    this.rankIndex = -1;
   }
 
-  /** Called on every hit that connects. */
   addHit(now, moveKey, basePoints, airborne) {
     let pts = basePoints;
     const repeats = this.recent.filter((k) => k === moveKey).length;
-    if (repeats >= 2) pts *= STYLE.repeatPenalty;
+    if (repeats === 0 && this.recent.length > 0) {
+      pts *= (STYLE.varietyBonus || 1.25);
+    } else if (repeats === 1) {
+      pts *= 0.65;
+    } else if (repeats >= 2) {
+      pts *= STYLE.repeatPenalty;
+      this.points = Math.max(0, this.points - (STYLE.repeatDrop || 12));
+    }
     if (airborne) pts *= STYLE.airBonus;
     this.recent.push(moveKey);
-    if (this.recent.length > 2) this.recent.shift();
+    if (this.recent.length > 3) this.recent.shift();
     this.points = Math.min(STYLE.max, this.points + pts);
     this.hits += 1;
     this.lastHitAt = now;
@@ -70,16 +74,13 @@ export class StyleMeter {
     if (idx !== this.rankIndex) {
       const up = idx > this.rankIndex;
       this.rankIndex = idx;
-      this.letterEl.textContent = r.letter;
       this.wordEl.textContent = r.word;
-      this.letterEl.style.color = r.color;
       this.wordEl.style.color = r.color;
-      if (up) this._pop(this.letterEl);
+      if (up) this._pop(this.wordEl);
     }
     if (bump) this._pop(this.hitsEl);
   }
 
-  // Restart a short CSS "pop" animation.
   _pop(el) {
     el.classList.remove('pop');
     void el.offsetWidth;
@@ -87,6 +88,6 @@ export class StyleMeter {
   }
 
   state() {
-    return { hits: this.hits, points: Math.round(this.points), rank: this.hits ? STYLE.ranks[this.rank()].letter : null };
+    return { hits: this.hits, points: Math.round(this.points), rank: this.hits ? STYLE.ranks[this.rank()].word : null };
   }
 }

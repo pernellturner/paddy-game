@@ -288,12 +288,12 @@ const VCOMBO = {
       cuts: [[42, 0], [85, 1], [112, 2], [142, 3], [188, 4], [234, 5], [278, 6], [99999, 7]],
     },
     air1: {
-      tex: 'paddyComboAir', prefix: 'ca',
-      cuts: [[24, 0], [48, 2], [74, 3], [105, 4], [150, 5], [99999, 6]],
+      tex: 'paddyDmcAerialRave', prefix: 'da',
+      cuts: [[44, 0], [112, 1], [99999, 7]],
     },
     air2: {
-      tex: 'paddyComboAir', prefix: 'ca',
-      cuts: [[22, 1], [45, 2], [72, 4], [105, 5], [155, 6], [99999, 7]],
+      tex: 'paddyDmcAerialRave', prefix: 'da',
+      cuts: [[44, 2], [114, 3], [99999, 7]],
     },
     tailflip: {
       tex: 'paddyTailFlip', prefix: 'ct',
@@ -324,7 +324,45 @@ const VCOMBO = {
       // | f5 downward cleave 255-345 | f6-8 momentum skid 345-565
       cuts: [[55, 0], [105, 1], [175, 2], [255, 3], [345, 4], [415, 5], [485, 6], [99999, 7]],
     },
-    megaClawPartial: {
+    million: {
+      tex: 'paddyDmcMillion', prefix: 'dm',
+      // f0 coil -> rapid alternating flurry f1 -> f2 -> f3 -> f1 -> f4 -> f3 -> f2 (avoids stuck f3/f5)
+      cuts: [[48, 0], [104, 1], [136, 2], [192, 3], [224, 1], [280, 4], [312, 3], [374, 2], [99999, 7]],
+    },
+    million_finisher: {
+      tex: 'paddyDmcMillion', prefix: 'dm',
+      // f5 rear-up windup -> f6 huge thrust burst -> f7 smooth settle
+      cuts: [[90, 5], [210, 6], [99999, 7]],
+    },
+    hightime: {
+      tex: 'paddyDmcHighTime', prefix: 'dh',
+      // f0 crouch -> f1 rising swipe -> f2 full uppercut -> f3 spring up -> f4 airborne -> f5-7 land & settle
+      cuts: [[50, 0], [95, 1], [150, 2], [205, 3], [260, 4], [305, 5], [350, 6], [99999, 7]],
+    },
+    roundtrip: {
+      tex: 'paddyDmcRoundTrip', prefix: 'dr',
+      // f0 crouch -> f1 kick up -> f2 handstand whirl -> f3 cartwheel whirl -> f4 whirl -> f5 land dust -> f6-7 ready
+      cuts: [[55, 0], [100, 1], [155, 2], [215, 3], [280, 4], [340, 5], [390, 6], [99999, 7]],
+    },
+    air3_rave: {
+      tex: 'paddyDmcAerialRave', prefix: 'da',
+      cuts: [[46, 4], [115, 5], [99999, 7]],
+    },
+    air4_rave: {
+      tex: 'paddyDmcAerialRave', prefix: 'da',
+      cuts: [[48, 4], [135, 6], [99999, 7]],
+    },
+    meteor: {
+      tex: 'paddyDmcMeteor', prefix: 'dp',
+      // f0 tucked mid-air coil -> f1-f3 blazing downward dive
+      cuts: [[75, 0], [135, 1], [205, 2], [99999, 3]],
+    },
+    meteor_burst: {
+      tex: 'paddyDmcMeteor', prefix: 'dp',
+      // f4 explosive ground burst -> f5 rebound -> f6 pop up -> f7 ready
+      cuts: [[115, 4], [190, 5], [265, 6], [99999, 7]],
+    },
+        megaClawPartial: {
       tex: 'paddyPowerStrike', prefix: 'cm',
       cuts: [[40, 0], [72, 1], [105, 2], [135, 3], [180, 4], [240, 5], [310, 6], [99999, 7]],
     },
@@ -665,7 +703,21 @@ export class Animator {
       this.vcBack = { img, prefix: 'cb', idx: -1 };
       made.paddyBackspring = this.vcBack;
     }
-    this.vcImgs = Object.values(made);
+    // DMC Air Hike double-jump flip sheet (8 frames: glow ring kick-off -> tight forward flip -> open out)
+    this.vcAirHike = null;
+    if (scene.textures.exists('paddyDmcAirHike')) {
+      const tex = scene.textures.get('paddyDmcAirHike');
+      for (let i = 0; i < VCOMBO.frames; i++) {
+        if (!tex.has('ah' + i)) tex.add('ah' + i, 0, i * VCOMBO.cellW, 0, VCOMBO.cellW, VCOMBO.cellH);
+      }
+      const img = scene.add.image(0, 0, 'paddyDmcAirHike', 'ah0');
+      img.setOrigin(VCOMBO.footX / VCOMBO.cellW, VCOMBO.footY / VCOMBO.cellH);
+      img.setDepth(10.45);
+      img.setVisible(false);
+      this.vcAirHike = { img, prefix: 'ah', idx: -1 };
+      made.paddyDmcAirHike = this.vcAirHike;
+    }
+        this.vcImgs = Object.values(made);
     this.vcOn = false;
   }
 
@@ -716,7 +768,24 @@ export class Animator {
       return true;
     }
 
-    const entry = mode.startsWith('act:') && c.state === 'hit' ? this.vc[c.key] : null;
+    // 3. DMC Air Hike double-jump glow-ring flip
+    if (!st.onFloor && !mode.startsWith('act:') && mode !== 'roll' && this.vcAirHike && st.airHikeT >= 0 && st.airHikeT < 0.44) {
+      for (const o of this.vcImgs) if (o.img !== this.vcAirHike.img) o.img.setVisible(false);
+      const u = Math.min(0.999, st.airHikeT / 0.44);
+      const idx = Math.floor(u * VCOMBO.frames);
+      if (idx !== this.vcAirHike.idx) { this.vcAirHike.img.setFrame('ah' + idx); this.vcAirHike.idx = idx; }
+      this.vcAirHike.img.setVisible(true).setAlpha(1).setRotation(0).setPosition(st.x, st.y).setScale(rig.root.scaleX, rig.root.scaleY);
+      rig.ghostSource = this.vcAirHike.img;
+      rig.root.setAlpha(0);
+      if (this.vg) this.vg.setAlpha(0);
+      if (this.vj) this.vj.setVisible(false);
+      if (this.vs) this.vs.setVisible(false);
+      this._vaHide();
+      this.vcOn = true;
+      return true;
+    }
+
+        const entry = mode.startsWith('act:') && c.state === 'hit' ? this.vc[c.key] : null;
     if (!entry) {
       if (this.vcOn) {
         for (const o of this.vcImgs) o.img.setVisible(false);

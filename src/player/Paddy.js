@@ -99,6 +99,8 @@ export class Paddy {
     this.rollExitUntil = -99999;
     this.wasDodgeActive = false;
     this.wasDodgeGround = false;
+    this.airHikeAt = -99999;
+    this.wantsFollowUpJump = false;
   }
 
   // Back-compat for older debug helpers.
@@ -211,6 +213,7 @@ export class Paddy {
     this.squashUntil = 0;
     this.variableJump = true;
     if (isDouble) {
+      this.airHikeAt = time;
       this.djStart = time;
       this.djUntil = this.djStart + this.djDuration;
       this.djFromVy = this.sprite.body.velocity.y;
@@ -267,6 +270,7 @@ export class Paddy {
       this.coyoteUntil = time + MOVE.coyoteTime;
       if (!this.wasOnFloor) {
         this.djUntil = 0;
+        this.airHikeAt = -99999;
         combat.onLand(time);
         dodge.onLand();
         const impact = Math.max(0, this.lastVy);
@@ -285,7 +289,7 @@ export class Paddy {
     this.lastVy = body.velocity.y;
 
     // --- Button presses (all buffered, so early taps still count) ---------
-    if (input.consumeJumpPress()) this.jumpBufferUntil = time + MOVE.jumpBuffer;
+    if (input.consumeJumpPress()) { this.jumpBufferUntil = time + MOVE.jumpBuffer; if (combat.state === 'hit' && combat.key === 'hightime') this.wantsFollowUpJump = true; }
     if (input.consumeAttackPress()) combat.press(time);
     if (input.consumeDodgePress()) this.dodgeBufferUntil = time + 180;
 
@@ -404,7 +408,7 @@ export class Paddy {
 
     // --- Gravity: heavier falls, a tiny float at the top, fast-fall, hang --
     let gMul = 1;
-    let maxFall = MOVE.maxFallSpeed;
+    let maxFall = (combat.state === 'hit' && combat.move && combat.move.meteor) ? 1250 : MOVE.maxFallSpeed;
     if (!onFloor) {
       const hang = combat.gravityMul();
       if (dodge.active && dodge.air) gMul = 0;

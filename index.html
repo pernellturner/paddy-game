@@ -137,32 +137,32 @@
     /* Combo counter + style rank: small, top-right, fades away between combos. */
     #style-meter {
       position: fixed;
-      top: max(10px, env(safe-area-inset-top, 0px));
-      right: var(--pad-r);
+      top: max(12px, calc(50vh - min(50vh, 23.1vw) + 12px));
+      right: max(var(--pad-r), calc(50vw - min(50vw, 108.2vh) + 22px));
       z-index: 6;
       pointer-events: none;
-      display: grid;
-      grid-template-columns: auto auto;
-      align-items: center;
-      column-gap: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
       opacity: 0;
-      transform: translateX(12px);
-      transition: opacity 0.25s, transform 0.25s;
-      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+      transform: translateY(-8px) scale(0.92);
+      transition: opacity 0.22s ease-out, transform 0.22s ease-out;
+      text-shadow: 0 2px 5px rgba(14, 24, 34, 0.65);
       color: #fff;
     }
     #style-meter.show { opacity: 1; transform: none; }
-    #style-letter {
-      grid-row: span 3;
-      font-size: 44px;
+    #style-word {
+      font-size: 26px;
       font-weight: 900;
       font-style: italic;
-      line-height: 1;
-      -webkit-text-stroke: 1.5px rgba(20, 28, 36, 0.7);
+      line-height: 1.05;
+      letter-spacing: 0.02em;
+      -webkit-text-stroke: 1.2px rgba(18, 26, 36, 0.75);
+      transform-origin: right center;
     }
-    #style-word { font-size: 13px; font-weight: 800; font-style: italic; letter-spacing: 0.04em; }
-    #style-hits { font-size: 12px; font-weight: 700; opacity: 0.95; }
-    #style-bar { width: 70px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); overflow: hidden; }
+    #style-hits { font-size: 12px; font-weight: 800; opacity: 0.95; letter-spacing: 0.03em; }
+    #style-bar { width: 112px; height: 5px; border-radius: 3px; background: rgba(18, 26, 36, 0.35); overflow: hidden; }
     #style-bar-fill { height: 100%; width: 0; border-radius: 2px; transition: width 0.12s linear; }
     .pop { animation: pop 0.22s ease-out; }
     @keyframes pop {
@@ -215,8 +215,7 @@
     <button id="jump-btn" type="button">JUMP</button>
   </div>
   <div id="style-meter" aria-hidden="true">
-    <div id="style-letter">D</div>
-    <div id="style-word">Dandy</div>
+    <div id="style-word">Nice!</div>
     <div id="style-hits">0 hits</div>
     <div id="style-bar"><div id="style-bar-fill"></div></div>
   </div>
