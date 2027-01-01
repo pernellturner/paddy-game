@@ -131,6 +131,80 @@
       transition: opacity 0.12s ease;
     }
     .vstick-hint.show { opacity: 1; }
+  
+    #style-meter {
+      position: fixed;
+      top: max(12px, calc(50vh - min(50vh, 23.1vw) + 12px));
+      right: max(var(--pad-r), calc(50vw - min(50vw, 108.2vh) + 28px));
+      z-index: 6;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      opacity: 0;
+      transform: translateY(-10px) scale(0.9);
+      transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+      text-shadow: 0 3px 8px rgba(12, 20, 30, 0.75);
+      color: #fff;
+    }
+    #style-meter.show { opacity: 1; transform: none; }
+    #style-word {
+      font-size: clamp(32px, 4.2vw, 44px);
+      font-weight: 900;
+      font-style: italic;
+      line-height: 1.0;
+      letter-spacing: 0.02em;
+      -webkit-text-stroke: 2.2px rgba(16, 24, 34, 0.88);
+      paint-order: stroke fill;
+      transform-origin: right center;
+      white-space: nowrap;
+    }
+    #style-hits {
+      font-size: clamp(14px, 1.8vw, 18px);
+      font-weight: 900;
+      opacity: 0.98;
+      letter-spacing: 0.04em;
+      -webkit-text-stroke: 1px rgba(16, 24, 34, 0.75);
+      paint-order: stroke fill;
+    }
+    #style-bar {
+      width: clamp(130px, 16vw, 175px);
+      height: 8px;
+      border-radius: 4px;
+      background: rgba(16, 24, 34, 0.48);
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      overflow: hidden;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    #style-bar-fill { height: 100%; width: 0; border-radius: 3px; transition: width 0.12s linear; }
+    .pop { animation: pop 0.30s cubic-bezier(0.22, 1.35, 0.36, 1); }
+    @keyframes pop {
+      0% { transform: scale(1.62) rotate(-3deg); }
+      60% { transform: scale(0.94) rotate(1deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+    #rotate {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: #0e1a22;
+      color: #f7f4ea;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      text-align: center;
+      padding: 32px;
+      gap: 12px;
+    }
+    #rotate strong { font-size: 22px; }
+    #rotate span { opacity: 0.8; font-size: 16px; }
+    @media (orientation: portrait) {
+      #rotate { display: flex; }
+      #game, #touch-ui { visibility: hidden; }
+    }
+  
   </style>
 </head>
 <body>
@@ -151,7 +225,23 @@
       <div class="vstick-hint" id="right-hint"></div>
     </div>
   </div>
-  <script src="vendor/phaser.min.js"></script>
+  <div id="style-meter" aria-hidden="true">
+    <div id="style-word">Nice!</div>
+    <div id="style-hits">0 hits</div>
+    <div id="style-bar"><div id="style-bar-fill"></div></div>
+  </div>
+  <div id="rotate">
+    <strong>Rotate your phone</strong>
+    <span>Paddy plays best on its side.</span>
+  </div>
+  <script src="lib/phaser.min.js"></script>
   <script type="module" src="src/main.js"></script>
+  <script>
+    ['gesturestart', 'gesturechange', 'gestureend', 'dblclick', 'contextmenu'].forEach((ev) => {
+      document.addEventListener(ev, (e) => e.preventDefault());
+    });
+    document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+    window.addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); }, { passive: true });
+  </script>
 </body>
 </html>

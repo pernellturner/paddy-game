@@ -222,6 +222,60 @@ const VSWIPE = {
   footY: 360.29,
   res: 1.4706,
   moves: {
+    // Hit 1 (Paw Swipe, 270ms): 1 lean windup -> 2 mid-swing -> 3 full reach -> 4 coiled follow-through (-> 15 -> 16 if unchained)
+    swipe1: [[55, 0], [95, 1], [155, 2], [210, 3], [242, 14], [99999, 15]],
+    // Hit 2 (Rising Rake, 265ms): picks up straight from frame 4 into 5 spring -> 6 mid rake -> 7 peak rake -> 8 forward pivot (-> 15 -> 16 if unchained)
+    swipe2: [[55, 4], [105, 5], [165, 6], [220, 7], [244, 14], [99999, 15]],
+    // Hit 3 (Pounce Finisher, 420ms): dives straight from frame 8 into 9 dive -> 10 launch -> 11 mid-air pounce -> 12 peak lunge -> 13 skid -> 14 tuck -> 15 rise -> 16 ready
+    swipe3: [[55, 8], [110, 9], [175, 10], [245, 11], [290, 12], [335, 13], [380, 14], [99999, 15]],
+    // Branch move Paw Flurry (530ms, 4 rapid strikes): alternating snappy paw jabs & rising rake
+    flurry: [[60, 0], [105, 2], [140, 1], [185, 5], [220, 1], [265, 2], [300, 3], [380, 10], [450, 13], [495, 14], [99999, 15]],
+  },
+};
+
+/**
+ * Pernell's Venice dodge roll, air combo and Spin Slam drawings.
+ * Same 0.375 scale, eye line and foot line as the gallop / jump drawings,
+ * on a bigger 480x330 canvas (48 px extra each side, 40 px above) so tails
+ * and stretched paws are never cut off. Foot at (191, 285).
+ */
+const VACT = {
+  frames: 8,
+  cellW: 480,
+  cellH: 330,
+  footX: 191,
+  footY: 285,
+  // roll progress (0..1 of the 300 ms roll) where each drawing ends
+  rollCuts: [0.10, 0.22, 0.38, 0.54, 0.68, 0.80, 0.90],
+  ballRollDeg: 50,
+  air: {
+    // Air Swipe (235 ms): wind-up 0-70, strike 70-145, recover 145-235
+    air1: [[60, 0], [95, 1], [150, 2], [99999, 3]],
+    // Air Rake (215 ms): wind-up 0-45, strike 45-125, recover 125-215
+    air2: [[45, 4], [110, 5], [160, 6], [99999, 7]],
+  },
+  slamDiveAt: 140,   // end of the spin (wind-up); the dive drawings follow
+  slam6: 0.06,       // smash on landing
+  slam7: 0.07,       // low landing
+  slam8: 0.08,       // rise to ready
+};
+
+
+/**
+ * 8-frame Dead Cells-style Venice combo sheets (480x330 cells, foot at 191,285).
+ * Each 8-frame sheet runs: 0-1 anticipation -> 2-3 smear strike -> 4-5 follow-through -> 6-7 recovery.
+ * Any sheet not present falls back seamlessly to VSWIPE / VACT.
+ */
+const VCOMBO = {
+  frames: 8,
+  cellW: 480,
+  cellH: 330,
+  footX: 191,
+  footY: 285,
+  // Map combat move key -> { tex, prefix, cuts: [[endMs, frameIdx], ...] }
+  // Ground & air moves play anticipation fast (0-1), snappy 2-frame smear strike (2-3),
+  // held follow-through (4-5), then recovery (6-7) if unchained.
+  moves: {
     swipe1: { tex: 'paddyComboSwipe', prefix: 'cs', frames: 15, cuts: [[27,0],[54,1],[81,2],[107,3],[126,4],[144,5],[162,6],[180,7],[199,8],[224,9],[249,10],[274,11],[300,12],[325,13],[99999,14]] },
     swipe2: { tex: 'paddyComboRake', prefix: 'cr', frames: 15, cuts: [[27,0],[54,1],[81,2],[107,3],[126,4],[144,5],[162,6],[180,7],[199,8],[224,9],[249,10],[274,11],[300,12],[325,13],[99999,14]] },
     swipe3: { tex: 'paddyComboPounce', prefix: 'cp', frames: 15, cuts: [[34,0],[68,1],[101,2],[135,3],[158,4],[181,5],[204,6],[227,7],[250,8],[281,9],[313,10],[345,11],[377,12],[408,13],[99999,14]] },
