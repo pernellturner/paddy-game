@@ -24,7 +24,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image('paddyVenice', 'assets/paddy/venice-gallop.png');
     this.load.image('paddyVeniceJump', 'assets/paddy/venice-jump.png');
     this.load.image('paddyVeniceSwipe', 'assets/paddy/venice-swipe-flowing.png');
-    this.load.image('paddyVeniceRoll', 'assets/paddy/venice-roll.png');
+    this.load.image('paddyVeniceRoll', 'assets/paddy/venice-roll-norm.png');
     this.load.image('paddyVeniceAir', 'assets/paddy/venice-airswipe.png');
     this.load.image('paddyVeniceSlam', 'assets/paddy/venice-spinslam.png');
     // 5 new 8-frame Dead Cells-style Venice combo sheets (480x330 cells, scale 0.375)
@@ -32,11 +32,11 @@ export class BootScene extends Phaser.Scene {
     this.load.image('paddyComboRake', 'assets/paddy/venice-combo-risingrake-ib.png');
     this.load.image('paddyComboPounce', 'assets/paddy/venice-combo-pounce-ib.png');
     this.load.image('paddyComboAir', 'assets/paddy/venice-combo-airslash.png');
-    this.load.image('paddyComboSlam', 'assets/paddy/venice-combo-spinslam.png');
+    this.load.image('paddyComboSlam', 'assets/paddy/venice-combo-spinslam-norm.png');
     // 5 new 8-frame power & cat-acrobatics Venice sheets (480x330 cells, scale 0.375)
-    this.load.image('paddyPowerCharge', 'assets/paddy/venice-power-charge.png');
+    this.load.image('paddyPowerCharge', 'assets/paddy/venice-power-charge-norm.png');
     this.load.image('paddyPowerStrike', 'assets/paddy/venice-power-strike-ib.png');
-    this.load.image('paddyTailFlip', 'assets/paddy/venice-tailwhip-flip.png');
+    this.load.image('paddyTailFlip', 'assets/paddy/venice-tailwhip-flip-norm.png');
     this.load.image('paddyZoomies', 'assets/paddy/venice-zoomies-dash-ib.png');
     this.load.image('paddyBackspring', 'assets/paddy/venice-backspring-dodge-ib.png');
     // 4K Venice DMC dash-attack sheets, sliced at 0.194 onto the same 480x330 cells
