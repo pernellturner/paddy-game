@@ -57,21 +57,29 @@ export class Combat {
     return this.frameSpec ? this.frameSpec.phase : null;
   }
 
-  press(now) {
+  press(now, intent = null) {
     this.holdFrom = now;
     this.pressedAt = now;
+    if (intent === 'charge') {
+      if (this.state === null) {
+        this.state = 'charge';
+        this.chargeTime = 0;
+        this.chargeStage = 0;
+      }
+      return;
+    }
     if (this.state === 'charge') return;
     if (this.state === null) {
       const gap = now - this.lastEnd;
       const onBeat = gap <= COMBO.niceAfter;
-      this.pending = { at: now, nice: onBeat };
+      this.pending = { at: now, nice: onBeat, intent };
       return;
     }
     if (this.elapsed >= this.move.windowOpen) {
-      this.pending = { at: now, nice: true };
+      this.pending = { at: now, nice: true, intent };
     } else {
       this.fumbled = true;
-      this.pending = { at: now, nice: false };
+      this.pending = { at: now, nice: false, intent };
     }
   }
 
@@ -233,8 +241,26 @@ export class Combat {
       key = onFloor ? COMBO.groundStart : COMBO.airStart;
     }
     if (!!MOVES[key].air === onFloor) key = onFloor ? COMBO.groundStart : COMBO.airStart;
-    // One-thumb directional specials: Pull down + Swipe on ground = High Time; in air = Meteor Pounce!
-    if (onFloor && input.crouch) {
+    // Fight Night right-stick directional intents + keyboard crouch specials
+    const intent = tap && tap.intent;
+    if (intent === 'halfcircle' && onFloor) {
+      key = 'dmc_stinger';
+      nice = true;
+    } else if (intent === 'back' && onFloor) {
+      key = 'dmc_trickster';
+      nice = true;
+    } else if (intent === 'up') {
+      if (onFloor) {
+        key = 'hightime';
+        nice = true;
+      } else {
+        // Aerial Rave chain on up-flick in the air
+        if (!(last && last.air && gap <= COMBO.chainWindow)) key = COMBO.airStart;
+      }
+    } else if (intent === 'down') {
+      key = onFloor ? 'lunge_slam' : 'meteor';
+      nice = true;
+    } else if (onFloor && input.crouch) {
       key = 'hightime';
       nice = false;
     } else if (!onFloor && input.crouch) {
@@ -243,7 +269,7 @@ export class Combat {
     }
     // Lunging Paw Slam: a Swipe tap during / right after a ground dodge, or while
     // sprinting (when it isn't continuing a combo). Never on a hold (that charges).
-    if (onFloor) {
+    if (onFloor && (!intent || intent === 'forward')) {
       const heldNow = input.attackHeld ? now - this.pressedAt : this.releasedAfter;
       const isTap = heldNow === undefined || heldNow < 170;
       const afterDodge = now <= (this.p.lungeRollUntil || -99999);

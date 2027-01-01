@@ -71,6 +71,7 @@ export class TestLevel extends Phaser.Scene {
 
     this.inputState = new InputState();
     hookKeyboard(this, this.inputState);
+    this.inputState.getFacing = () => (this.paddy ? this.paddy.facing : 1);
     mountTouchControls(this.inputState);
 
     this._hitStopLeft = 0;

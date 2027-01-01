@@ -314,7 +314,7 @@ export class Paddy {
 
     // --- Button presses (all buffered, so early taps still count) ---------
     if (input.consumeJumpPress()) { this.jumpBufferUntil = time + MOVE.jumpBuffer; if (combat.state === 'hit' && combat.key === 'hightime') this.wantsFollowUpJump = true; }
-    if (input.consumeAttackPress()) combat.press(time);
+    if (input.consumeAttackPress()) combat.press(time, input.consumeAttackIntent ? input.consumeAttackIntent() : null);
     if (input.consumeDodgePress()) this.dodgeBufferUntil = time + 180;
 
     // --- Dodge -------------------------------------------------------------

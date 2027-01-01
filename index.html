@@ -12,8 +12,8 @@
   <link rel="icon" href="data:,">
   <style>
     :root {
-      --pad-l: max(16px, env(safe-area-inset-left, 0px));
-      --pad-r: max(16px, env(safe-area-inset-right, 0px));
+      --pad-l: max(18px, env(safe-area-inset-left, 0px));
+      --pad-r: max(18px, env(safe-area-inset-right, 0px));
       --pad-b: max(16px, env(safe-area-inset-bottom, 0px));
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -47,209 +47,111 @@
       pointer-events: none;
       z-index: 5;
     }
-    #touch-ui.kb #stick,
-    #touch-ui.kb #jump-btn,
-    #touch-ui.kb #attack-btn { opacity: 0.28; }
-    #stick {
+    #touch-ui.kb .vstick { opacity: 0.22; }
+    #touch-ui.demo-sticks .vstick { opacity: 0.62; }
+    .stick-zone {
       pointer-events: auto;
       position: absolute;
-      left: var(--pad-l);
-      bottom: var(--pad-b);
-      width: 160px;
-      height: 160px;
+      top: 0;
+      bottom: 0;
+      width: 50%;
       touch-action: none;
     }
-    #stick-base {
+    #left-zone { left: 0; }
+    #right-zone { right: 0; }
+    .vstick {
       position: absolute;
-      left: 50%;
-      top: 50%;
-      width: 112px;
-      height: 112px;
-      margin: -56px 0 0 -56px;
-      border-radius: 50%;
-      background: rgba(20, 28, 36, 0.32);
-      border: 2px solid rgba(255, 255, 255, 0.42);
+      width: 96px;
+      height: 96px;
+      pointer-events: none;
+      opacity: 0.42;
+      transition: opacity 0.14s ease;
     }
-    #stick-knob {
+    #left-stick {
+      left: var(--pad-l);
+      bottom: var(--pad-b);
+    }
+    #right-stick {
+      right: var(--pad-r);
+      bottom: var(--pad-b);
+    }
+    .vstick.active { opacity: 0.72; }
+    .vstick-base {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: rgba(16, 26, 36, 0.30);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+    }
+    #right-stick.charging .vstick-base {
+      border-color: rgba(255, 224, 102, 0.92);
+      box-shadow: 0 0 16px rgba(255, 196, 64, 0.65);
+    }
+    .vstick-knob {
       position: absolute;
       left: 50%;
       top: 50%;
-      width: 56px;
-      height: 56px;
+      width: 40px;
+      height: 40px;
       border-radius: 50%;
-      background: rgba(255, 255, 255, 0.55);
-      border: 2px solid rgba(255, 255, 255, 0.75);
+      background: rgba(255, 255, 255, 0.58);
+      border: 2px solid rgba(255, 255, 255, 0.82);
       transform: translate(-50%, -50%);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
     }
-    #stick.active #stick-base { background: rgba(20, 28, 36, 0.45); }
-    #jump-btn {
-      pointer-events: auto;
+    #right-stick .vstick-knob {
+      background: rgba(255, 236, 175, 0.62);
+      border-color: rgba(255, 245, 210, 0.88);
+    }
+    .vstick-label {
       position: absolute;
-      right: var(--pad-r);
-      bottom: var(--pad-b);
-      width: 96px;
-      height: 96px;
-      margin: 0 8px 8px 0;
-      border: 2px solid rgba(255, 255, 255, 0.7);
-      border-radius: 50%;
-      background: rgba(20, 28, 36, 0.38);
-      color: #fff;
-      font-size: 15px;
+      left: 50%;
+      bottom: -16px;
+      transform: translateX(-50%);
+      font-size: 9px;
       font-weight: 700;
-      letter-spacing: 0.06em;
-      touch-action: none;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
-    }
-    #jump-btn.active {
-      background: rgba(255, 255, 255, 0.45);
-      color: #1a1a1a;
-    }
-    #attack-btn {
-      pointer-events: auto;
-      position: absolute;
-      right: calc(var(--pad-r) + 92px);
-      bottom: calc(var(--pad-b) + 78px);
-      width: 84px;
-      height: 84px;
-      border: 2px solid rgba(255, 255, 255, 0.7);
-      border-radius: 50%;
-      background: rgba(20, 28, 36, 0.38);
-      color: #fff;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      touch-action: none;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 1px;
-      padding: 0;
-    }
-    #attack-btn svg { width: 22px; height: 22px; display: block; }
-    #attack-btn.active {
-      background: rgba(255, 255, 255, 0.45);
-      color: #1a1a1a;
-    }
-    #attack-btn.active svg path { stroke: #1a1a1a; fill: #1a1a1a; }
-    /* Combo counter + style rank: small, top-right, fades away between combos. */
-    #style-meter {
-      position: fixed;
-      top: max(12px, calc(50vh - min(50vh, 23.1vw) + 12px));
-      right: max(var(--pad-r), calc(50vw - min(50vw, 108.2vh) + 28px));
-      z-index: 6;
-      pointer-events: none;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 4px;
-      opacity: 0;
-      transform: translateY(-10px) scale(0.9);
-      transition: opacity 0.2s ease-out, transform 0.2s ease-out;
-      text-shadow: 0 3px 8px rgba(12, 20, 30, 0.75);
-      color: #fff;
-    }
-    #style-meter.show { opacity: 1; transform: none; }
-    #style-word {
-      font-size: clamp(32px, 4.2vw, 44px);
-      font-weight: 900;
-      font-style: italic;
-      line-height: 1.0;
-      letter-spacing: 0.02em;
-      -webkit-text-stroke: 2.2px rgba(16, 24, 34, 0.88);
-      paint-order: stroke fill;
-      transform-origin: right center;
+      letter-spacing: 0.08em;
+      color: rgba(255, 255, 255, 0.72);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
       white-space: nowrap;
     }
-    #style-hits {
-      font-size: clamp(14px, 1.8vw, 18px);
-      font-weight: 900;
-      opacity: 0.98;
+    .vstick-hint {
+      position: absolute;
+      left: 50%;
+      top: -18px;
+      transform: translateX(-50%);
+      font-size: 10px;
+      font-weight: 700;
       letter-spacing: 0.04em;
-      -webkit-text-stroke: 1px rgba(16, 24, 34, 0.75);
-      paint-order: stroke fill;
+      color: #ffe899;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.12s ease;
     }
-    #style-bar {
-      width: clamp(130px, 16vw, 175px);
-      height: 8px;
-      border-radius: 4px;
-      background: rgba(16, 24, 34, 0.48);
-      border: 1.5px solid rgba(255, 255, 255, 0.45);
-      overflow: hidden;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-    }
-    #style-bar-fill { height: 100%; width: 0; border-radius: 3px; transition: width 0.12s linear; }
-    .pop { animation: pop 0.30s cubic-bezier(0.22, 1.35, 0.36, 1); }
-    @keyframes pop {
-      0% { transform: scale(1.62) rotate(-3deg); }
-      60% { transform: scale(0.94) rotate(1deg); }
-      100% { transform: scale(1) rotate(0deg); }
-    }
-    #rotate {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 20;
-      background: #0e1a22;
-      color: #f7f4ea;
-      align-items: center;
-      justify-content: center;
-      flex-direction: column;
-      text-align: center;
-      padding: 32px;
-      gap: 12px;
-    }
-    #rotate strong { font-size: 22px; }
-    #rotate span { opacity: 0.8; font-size: 16px; }
-    @media (orientation: portrait) {
-      #rotate { display: flex; }
-      #game, #touch-ui { visibility: hidden; }
-    }
+    .vstick-hint.show { opacity: 1; }
   </style>
 </head>
 <body>
   <div id="game"></div>
-  <div id="touch-ui">
-    <div id="stick">
-      <div id="stick-base">
-        <div id="stick-knob"></div>
-      </div>
+  <div id="touch-ui" aria-label="Touch controls">
+    <div id="left-zone" class="stick-zone" aria-label="Move stick area"></div>
+    <div id="right-zone" class="stick-zone" aria-label="Fight stick area"></div>
+    <div id="left-stick" class="vstick" aria-label="Move stick">
+      <div class="vstick-base"></div>
+      <div class="vstick-knob" id="left-knob"></div>
+      <div class="vstick-label">MOVE</div>
+      <div class="vstick-hint" id="left-hint"></div>
     </div>
-    <button id="attack-btn" type="button" aria-label="Attack">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M7 14c0 0-2.2-4.2-1.2-6.2.7-1.4 2.4-1.2 2.8.4.2.8.1 1.8-.2 2.6"
-              fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>
-        <path d="M10.5 12.5c0 0-1-5.2.6-7.1 1.1-1.3 2.6-.6 2.5 1.2 0 1.2-.4 2.8-.9 4"
-              fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>
-        <path d="M14 12.8c0 0 .2-5 2-6.4 1.3-1 2.6 0 2.2 1.8-.3 1.4-1 3.2-1.7 4.4"
-              fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>
-        <path d="M6.8 16.2c.4 3.2 2.6 5 5.4 5.1 3.2.1 5.6-2 6-5.2"
-              fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>
-      </svg>
-      SWIPE
-    </button>
-    <button id="jump-btn" type="button">JUMP</button>
+    <div id="right-stick" class="vstick" aria-label="Attack stick">
+      <div class="vstick-base"></div>
+      <div class="vstick-knob" id="right-knob"></div>
+      <div class="vstick-label">ATTACK</div>
+      <div class="vstick-hint" id="right-hint"></div>
+    </div>
   </div>
-  <div id="style-meter" aria-hidden="true">
-    <div id="style-word">Nice!</div>
-    <div id="style-hits">0 hits</div>
-    <div id="style-bar"><div id="style-bar-fill"></div></div>
-  </div>
-  <div id="rotate">
-    <strong>Rotate your phone</strong>
-    <span>Paddy plays best on its side.</span>
-  </div>
-  <script src="lib/phaser.min.js"></script>
+  <script src="vendor/phaser.min.js"></script>
   <script type="module" src="src/main.js"></script>
-  <script>
-    // Stop Safari/Chrome from scrolling, zooming, or following a double-tap.
-    ['gesturestart', 'gesturechange', 'gestureend', 'dblclick', 'contextmenu'].forEach((ev) => {
-      document.addEventListener(ev, (e) => e.preventDefault());
-    });
-    document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
-    window.addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); }, { passive: true });
-  </script>
 </body>
 </html>

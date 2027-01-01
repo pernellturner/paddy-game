@@ -1,23 +1,29 @@
 import { TOUCH, MOVE } from '../config.js';
 
 /**
- * Shared input from the left-side virtual stick, the jump button, and the keyboard.
+ * Shared input from Fight Night-style twin virtual analog sticks and keyboard.
  *
- * Stick, as a fraction of its radius:
- *   below stickDeadzone (0.15) = stop
- *   0.15–0.55 = walk
- *   0.60 and above = run
- *   a clearly downward hold (0.45, more down than sideways) = crouch
+ * Left virtual stick (anywhere on left half of screen):
+ *   - Light push (0.16..0.56) = walk (analog speed)
+ *   - Firm push (>= 0.56)     = run
+ *   - Quick sideways flick    = dodge roll (in flick direction)
+ *   - Quick upward flick      = jump / double jump / air hike / wall kick
+ *   - Hold down               = crouch
  *
- * Keyboard: arrows / WASD run, hold Shift to walk, Down / S to crouch,
- * Space / Up / W jump, X / J / Z swipe (hold then let go = launcher),
- * C / L dodge roll. On touch, a quick sideways flick of the stick rolls.
- * moveX is the facing direction (-1, 0, 1). gait is 'idle' | 'walk' | 'run'.
+ * Right virtual stick (anywhere on right half of screen):
+ *   - Flick forward (toward facing) = Paw Swipe (on-beat flicks chain combo; pause+flick branches)
+ *   - Flick up                      = High Time launcher (ground) / Aerial Rave (air)
+ *   - Flick down                    = Ground Slam (ground) / Meteor Pounce (air)
+ *   - Flick back (opposite facing)  = Trickster back-spring vault-cleave
+ *   - Half-circle (back -> forward) = Stinger dash-slam
+ *   - Hold any direction & release  = Charged Claw Wave (medium) or Mega Pounce Claw (full)
+ *
+ * Keyboard keeps working with all existing equivalents.
  */
 export class InputState {
   constructor() {
-    this.moveX = 0;   // direction asked for: -1, 0, 1 (flips the instant you push the other way)
-    this.axis = 0;    // how hard, smoothed: -1..1 (stick position / keys)
+    this.moveX = 0;
+    this.axis = 0;
     this._rawAxis = 0;
     this._held = 0;
     this._touchAxis = 0;
@@ -29,9 +35,11 @@ export class InputState {
     this.jumpHeld = false;
     this._jumpQueued = false;
     this._attackQueued = false;
+    this._attackIntent = null;
     this._dodgeQueued = false;
+    this.dodgeDir = 0;
     this.attackHeld = false;
-    this._keyAttack = 0; // how many attack keys are down
+    this._keyAttack = 0;
     this._touchAttack = false;
     this._touchMoveX = 0;
     this._touchGait = 'idle';
@@ -44,6 +52,7 @@ export class InputState {
     this._keyJump = false;
     this._touchJump = false;
     this._stickGait = 'idle';
+    this.getFacing = () => 1;
   }
 
   queueJump() {
@@ -58,8 +67,9 @@ export class InputState {
     return false;
   }
 
-  queueAttack() {
+  queueAttack(intent = null) {
     this._attackQueued = true;
+    this._attackIntent = intent;
   }
 
   consumeAttackPress() {
@@ -70,8 +80,15 @@ export class InputState {
     return false;
   }
 
-  queueDodge() {
+  consumeAttackIntent() {
+    const intent = this._attackIntent;
+    this._attackIntent = null;
+    return intent;
+  }
+
+  queueDodge(dir = 0) {
     this._dodgeQueued = true;
+    this.dodgeDir = dir;
   }
 
   consumeDodgePress() {
@@ -82,11 +99,6 @@ export class InputState {
     return false;
   }
 
-  /**
-   * Once per frame. Eases the stick towards the thumb with a tiny low-pass
-   * filter (about 30ms) so jitter and uneven touch reports don't stutter
-   * him; easing off is nearly instant. Keys skip the filter.
-   */
   step(dt) {
     dt = Math.min(Math.max(dt, 0), 0.05);
     const raw = this._rawAxis;
@@ -95,9 +107,6 @@ export class InputState {
       this._held = raw;
       return;
     }
-    // Backlash: the held push only follows the thumb once it has moved more
-    // than a few percent, so jitter never reaches his speed. Full push and
-    // letting go are exact.
     const bl = TOUCH.backlash;
     if (Math.abs(raw) >= 0.98 || raw === 0 || Math.sign(raw) !== Math.sign(this._held)) this._held = raw;
     else if (raw > this._held + bl) this._held = raw - bl;
@@ -119,13 +128,10 @@ export class InputState {
       this.moveX = this.crouch ? 0 : this._keyMoveX;
       this.gait = this.crouch ? 'idle' : this._keyGait;
     }
-    // The raw push, before smoothing. Touch uses the continuous stick; keys
-    // are all-or-nothing (Shift = a walk).
     if (this.crouch) this._rawAxis = 0;
     else if (this._touchActive) this._rawAxis = this._touchAxis;
     else this._rawAxis = this._keyMoveX * (this._keyShift ? MOVE.walkMul : 1);
     this._smooth = this._touchActive;
-    this.moveX = Math.sign(this._rawAxis);
     this.left = this.moveX < 0;
     this.right = this.moveX > 0;
     this.jumpHeld = this._keyJump || this._touchJump;
@@ -137,9 +143,9 @@ export function hookKeyboard(scene, input) {
   const kb = scene.input.keyboard;
   const left = kb.addKey('LEFT', true, false);
   const right = kb.addKey('RIGHT', true, false);
+  const down = kb.addKey('DOWN', true, false);
   const a = kb.addKey('A', true, false);
   const d = kb.addKey('D', true, false);
-  const down = kb.addKey('DOWN', true, false);
   const s = kb.addKey('S', true, false);
   const onShift = (e) => { input._keyShift = !!e.shiftKey; };
   window.addEventListener('keydown', onShift);
@@ -153,7 +159,6 @@ export function hookKeyboard(scene, input) {
   const cKey = kb.addKey('C', true, false);
   const lKey = kb.addKey('L', true, false);
 
-  // Holding a key makes the computer repeat it; only the first press counts.
   const fresh = (fn) => (key, event) => { if (!(event && event.repeat)) fn(); };
 
   const onJumpDown = () => {
@@ -173,9 +178,9 @@ export function hookKeyboard(scene, input) {
 
   const attackKeys = [xKey, jKey, zKey];
   for (const k of attackKeys) {
-    k.on('down', fresh(() => input.queueAttack()));
+    k.on('down', fresh(() => input.queueAttack(null)));
   }
-  const onDodgeDown = fresh(() => input.queueDodge());
+  const onDodgeDown = fresh(() => input.queueDodge(0));
   cKey.on('down', onDodgeDown);
   lKey.on('down', onDodgeDown);
 
@@ -192,227 +197,400 @@ export function hookKeyboard(scene, input) {
   });
 }
 
-/**
- * Map a stick offset to direction + gait.
- * dx/dy are pixels from the stick centre (down is positive dy, matching pointer coords).
- * lastGait is used for hysteresis between 0.55 and 0.60.
- */
 export function gaitFromStick(dx, dy, radius, lastGait = 'idle') {
-  const dead = radius * TOUCH.stickDeadzone;
-  const walkEnd = radius * TOUCH.stickWalkEnd;
-  const runStart = radius * TOUCH.stickRunStart;
-  const crouchDown = radius * TOUCH.stickCrouch;
-
-  if (dy >= crouchDown && dy >= Math.abs(dx)) {
-    return { moveX: 0, gait: 'idle', crouch: true };
-  }
-
-  const ax = Math.abs(dx);
-  if (ax <= dead) {
-    return { moveX: 0, gait: 'idle', crouch: false };
-  }
-
-  const sign = Math.sign(dx);
+  const dead = TOUCH.stickDeadzone;
+  const walkMax = TOUCH.stickWalkMax;
+  const runMin = TOUCH.stickRunMin;
+  const r = Math.hypot(dx, dy) / radius;
+  const crouch = dy > radius * 0.48 && dy > Math.abs(dx) * 1.2;
+  if (crouch) return { moveX: 0, gait: 'idle', crouch: true, axis: 0 };
+  const ax = Math.abs(dx) / radius;
+  if (ax < dead) return { moveX: 0, gait: 'idle', crouch: false, axis: 0 };
+  const dir = dx > 0 ? 1 : -1;
   let gait;
-  if (ax >= runStart) gait = 'run';
-  else if (ax <= walkEnd) gait = 'walk';
+  if (ax >= runMin) gait = 'run';
+  else if (ax <= walkMax) gait = 'walk';
   else gait = lastGait === 'run' ? 'run' : 'walk';
-
-  return { moveX: sign, gait, crouch: false };
-}
-
-/**
- * The continuous side-to-side push of the stick, signed, 0..1 of top speed.
- * wasMoving gives a smaller dead zone once moving (hysteresis).
- */
-export function axisFromStick(dx, radius, wasMoving) {
-  const f = Math.abs(dx) / radius;
-  const dead = wasMoving ? TOUCH.stickOff : TOUCH.stickOn;
-  if (f <= dead) return 0;
-  const a = Math.min(1, (f - dead) / (TOUCH.stickFull - dead));
-  const speed = TOUCH.stickMinSpeed + (1 - TOUCH.stickMinSpeed) * a;
-  return Math.sign(dx) * speed;
+  const mag = Math.min(1, (ax - dead) / (1 - dead));
+  // Smooth continuous analog curve: light push walks, firm push runs
+  const shaped = mag < 0.5 ? mag * 0.92 : 0.46 + (mag - 0.5) * 1.08;
+  return { moveX: dir, gait, crouch: false, axis: dir * Math.min(1, shaped) };
 }
 
 export function mountTouchControls(input) {
   const ui = document.getElementById('touch-ui');
-  const stick = document.getElementById('stick');
-  const base = document.getElementById('stick-base');
-  const knob = document.getElementById('stick-knob');
-  const jumpBtn = document.getElementById('jump-btn');
-  const attackBtn = document.getElementById('attack-btn');
-  if (!ui || !stick || !base || !knob || !jumpBtn || !attackBtn) return;
+  const leftZone = document.getElementById('left-zone');
+  const rightZone = document.getElementById('right-zone');
+  const leftStick = document.getElementById('left-stick');
+  const rightStick = document.getElementById('right-stick');
+  const leftKnob = document.getElementById('left-knob');
+  const rightKnob = document.getElementById('right-knob');
+  const leftHint = document.getElementById('left-hint');
+  const rightHint = document.getElementById('right-hint');
+  if (!ui || !leftZone || !rightZone || !leftStick || !rightStick) return;
 
-  ui.classList.add('ready');
+  const R = 40; // max knob travel in px (inside 96px ring)
 
-  const radius = TOUCH.stickRadius;
-  let stickId = null;
-  let jumpId = null;
-  let attackId = null;
-  let originX = 0;
-  let originY = 0;
+  const setKnob = (knob, nx, ny) => {
+    const px = Math.max(-1, Math.min(1, nx)) * R;
+    const py = Math.max(-1, Math.min(1, ny)) * R;
+    knob.style.transform = `translate(calc(-50% + ${px.toFixed(1)}px), calc(-50% + ${py.toFixed(1)}px))`;
+  };
 
-  const resetKnob = () => {
-    knob.style.transform = 'translate(-50%, -50%)';
+  let leftHintTimer = null;
+  let rightHintTimer = null;
+  const flashHint = (el, text, isRight) => {
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('show', !!text);
+    if (isRight) {
+      clearTimeout(rightHintTimer);
+      if (text) rightHintTimer = setTimeout(() => el.classList.remove('show'), 750);
+    } else {
+      clearTimeout(leftHintTimer);
+      if (text) leftHintTimer = setTimeout(() => el.classList.remove('show'), 650);
+    }
+  };
+
+  // --- LEFT STICK (Movement: analog walk/run, side flick dodge, up flick jump, down crouch) ---
+  let leftId = null;
+  let leftOrigin = null;
+  let leftDownAt = 0;
+  let leftFlicked = false;
+  let leftJumpFlicked = false;
+
+  const resetLeftPos = () => {
+    leftStick.style.left = '';
+    leftStick.style.top = '';
+    leftStick.style.bottom = '';
+  };
+
+  const applyLeftStick = (dx, dy, nowMs) => {
+    const dist = Math.hypot(dx, dy);
+    const cl = dist > R ? R / dist : 1;
+    const nx = (dx * cl) / R;
+    const ny = (dy * cl) / R;
+    setKnob(leftKnob, nx, ny);
+
+    const elapsed = nowMs - leftDownAt;
+    // Quick upward flick = Jump!
+    if (!leftJumpFlicked && elapsed <= 200 && ny <= -0.62 && Math.abs(ny) > Math.abs(nx) * 1.25) {
+      leftJumpFlicked = true;
+      input._touchJump = true;
+      input.queueJump();
+      flashHint(leftHint, 'JUMP', false);
+    } else if (ny > -0.35) {
+      input._touchJump = false;
+    }
+
+    // Quick sideways flick = Dodge Roll!
+    if (!leftFlicked && elapsed <= 165 && Math.abs(nx) >= 0.72 && Math.abs(nx) > Math.abs(ny) * 1.45) {
+      leftFlicked = true;
+      input.queueDodge(nx > 0 ? 1 : -1);
+      flashHint(leftHint, 'ROLL', false);
+    }
+
+    const res = gaitFromStick(dx * cl, dy * cl, R, input._stickGait);
+    input._stickGait = res.gait;
+    input._touchActive = true;
+    input._touchMoveX = res.moveX;
+    input._touchGait = res.gait;
+    input._touchCrouch = res.crouch;
+    input._touchAxis = res.axis;
+    input.sync();
+  };
+
+  leftZone.addEventListener('pointerdown', (e) => {
+    if (leftId !== null || e.pointerId === rightId) return;
+    e.preventDefault();
+    ui.classList.remove('kb');
+    leftId = e.pointerId;
+    leftOrigin = { x: e.clientX, y: e.clientY };
+    leftDownAt = performance.now();
+    leftFlicked = false;
+    leftJumpFlicked = false;
+    leftStick.classList.add('active');
+    leftStick.style.left = `${Math.max(8, Math.min(window.innerWidth * 0.45, e.clientX - 48))}px`;
+    leftStick.style.top = `${Math.max(8, Math.min(window.innerHeight - 108, e.clientY - 48))}px`;
+    leftStick.style.bottom = 'auto';
+    applyLeftStick(0, 0, leftDownAt);
+    try { leftZone.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+
+  leftZone.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== leftId || !leftOrigin) return;
+    e.preventDefault();
+    applyLeftStick(e.clientX - leftOrigin.x, e.clientY - leftOrigin.y, performance.now());
+  });
+
+  const endLeft = (e) => {
+    if (e.pointerId !== leftId) return;
+    leftId = null;
+    leftOrigin = null;
+    leftStick.classList.remove('active');
+    setKnob(leftKnob, 0, 0);
+    resetLeftPos();
+    input._touchActive = false;
     input._touchMoveX = 0;
-    input._touchAxis = 0;
     input._touchGait = 'idle';
     input._touchCrouch = false;
-    input._touchActive = false;
+    input._touchAxis = 0;
+    input._touchJump = false;
     input._stickGait = 'idle';
     input.sync();
   };
+  leftZone.addEventListener('pointerup', endLeft);
+  leftZone.addEventListener('pointercancel', endLeft);
+  leftZone.addEventListener('lostpointercapture', endLeft);
 
-  // Flick to dodge: the thumb has to start near the middle, then travel
-  // out to the edge (mostly sideways) fast. Crossing times are worked out
-  // between touch samples, so it doesn't depend on how often the phone
-  // reports the thumb. A normal walk or run push is slower, so it never
-  // counts. One flick per trip out: come back near the middle to flick again.
-  let flickArmed = false;
-  let leftCentreAt = 0;
-  let prevFrac = 0;
-  let prevAt = 0;
+  // --- RIGHT STICK (Fight Night style: flick forward/up/down/back, half-circle Stinger, hold Charge) ---
+  let rightId = null;
+  let rightOrigin = null;
+  let rightDownAt = 0;
+  let rightFired = false;
+  let rightCharging = false;
+  let rightSamples = [];
+  let rightChargeTimer = null;
 
-  // When did the thumb pass "target" between the last sample and this one?
-  const crossTime = (target, frac, now) => {
-    if (frac === prevFrac) return now;
-    const u = (target - prevFrac) / (frac - prevFrac);
-    return prevAt + (now - prevAt) * Math.max(0, Math.min(1, u));
+  const resetRightPos = () => {
+    rightStick.style.right = '';
+    rightStick.style.left = '';
+    rightStick.style.top = '';
+    rightStick.style.bottom = '';
   };
 
-  const checkFlick = (dx, dy, dist, now) => {
-    const frac = dist / radius;
-    if (frac <= TOUCH.flickCentre) {
-      flickArmed = true;
-      leftCentreAt = now;
-    } else if (prevFrac <= TOUCH.flickCentre && flickArmed) {
-      leftCentreAt = crossTime(TOUCH.flickCentre, frac, now);
+  const detectHalfCircle = (samples, facing) => {
+    if (samples.length < 4) return false;
+    let sawBack = false;
+    let sawMid = false;
+    let minAng = Infinity, maxAng = -Infinity;
+    for (const s of samples) {
+      if (s.r < 0.42) continue;
+      const fwd = s.nx * facing;
+      if (fwd < -0.35) sawBack = true;
+      if (sawBack && Math.abs(s.ny) > 0.35) sawMid = true;
+      if (s.ang < minAng) minAng = s.ang;
+      if (s.ang > maxAng) maxAng = s.ang;
     }
-    if (flickArmed && frac >= TOUCH.flickEdge) {
-      const edgeAt = crossTime(TOUCH.flickEdge, frac, now);
-      flickArmed = false;
-      if (edgeAt - leftCentreAt <= TOUCH.flickTime && Math.abs(dx) > Math.abs(dy) * 1.5) {
-        input.queueDodge();
-        input.flickCount = (input.flickCount || 0) + 1;
+    const last = samples[samples.length - 1];
+    const endsForward = last.r >= 0.50 && (last.nx * facing) > 0.45;
+    return sawBack && sawMid && endsForward;
+  };
+
+  const classifyFlick = (nx, ny, facing) => {
+    const fwd = nx * facing;
+    if (Math.abs(ny) > Math.abs(nx) * 0.92) {
+      return ny < 0 ? 'up' : 'down';
+    }
+    return fwd >= 0 ? 'forward' : 'back';
+  };
+
+  const hintForIntent = (intent) => {
+    if (intent === 'forward') return 'SWIPE';
+    if (intent === 'up') return 'UP / LAUNCH';
+    if (intent === 'down') return 'SLAM';
+    if (intent === 'back') return 'TRICKSTER';
+    if (intent === 'halfcircle') return 'STINGER!';
+    return '';
+  };
+
+  rightZone.addEventListener('pointerdown', (e) => {
+    if (rightId !== null || e.pointerId === leftId) return;
+    e.preventDefault();
+    ui.classList.remove('kb');
+    rightId = e.pointerId;
+    rightOrigin = { x: e.clientX, y: e.clientY };
+    rightDownAt = performance.now();
+    rightFired = false;
+    rightCharging = false;
+    rightSamples = [];
+    rightStick.classList.add('active');
+    rightStick.style.left = `${Math.max(window.innerWidth * 0.5, Math.min(window.innerWidth - 104, e.clientX - 48))}px`;
+    rightStick.style.right = 'auto';
+    rightStick.style.top = `${Math.max(8, Math.min(window.innerHeight - 108, e.clientY - 48))}px`;
+    rightStick.style.bottom = 'auto';
+    setKnob(rightKnob, 0, 0);
+    // If held past 190ms without firing a flick/half-circle, enter charge!
+    clearTimeout(rightChargeTimer);
+    rightChargeTimer = setTimeout(() => {
+      if (rightId !== null && !rightFired && rightSamples.length > 0) {
+        const last = rightSamples[rightSamples.length - 1];
+        if (last.r >= 0.42) {
+          rightCharging = true;
+          rightStick.classList.add('charging');
+          input._touchAttack = true;
+          input.queueAttack('charge');
+          input.sync();
+          flashHint(rightHint, 'CHARGING...', true);
+        }
+      }
+    }, 190);
+    try { rightZone.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+
+  rightZone.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== rightId || !rightOrigin) return;
+    e.preventDefault();
+    const dx = e.clientX - rightOrigin.x;
+    const dy = e.clientY - rightOrigin.y;
+    const dist = Math.hypot(dx, dy);
+    const cl = dist > R ? R / dist : 1;
+    const nx = (dx * cl) / R;
+    const ny = (dy * cl) / R;
+    const r = Math.min(1, dist / R);
+    setKnob(rightKnob, nx, ny);
+
+    const now = performance.now();
+    rightSamples.push({ nx, ny, r, ang: Math.atan2(ny, nx), t: now });
+    if (rightSamples.length > 24) rightSamples.shift();
+
+    const facing = input.getFacing ? input.getFacing() : 1;
+    if (!rightFired && !rightCharging) {
+      // Check half-circle (back -> forward) first!
+      if (now - rightDownAt <= 450 && detectHalfCircle(rightSamples, facing)) {
+        rightFired = true;
+        clearTimeout(rightChargeTimer);
+        input.queueAttack('halfcircle');
+        input.sync();
+        flashHint(rightHint, 'STINGER!', true);
+        return;
+      }
+      // Quick directional flick (not starting from back if half-circle might be forming? Allow instant flick on strong push!)
+      if (now - rightDownAt <= 165 && r >= 0.68) {
+        const intent = classifyFlick(nx, ny, facing);
+        // If flicking back, wait a tiny moment on release or trigger cleanly on snap so half-circle can sweep through back
+        if (intent !== 'back') {
+          rightFired = true;
+          clearTimeout(rightChargeTimer);
+          input.queueAttack(intent);
+          input.sync();
+          flashHint(rightHint, hintForIntent(intent), true);
+        }
       }
     }
-    prevFrac = frac;
-    prevAt = now;
-  };
+  });
 
-  const setStickFromEvent = (e, first = false) => {
-    const dx = e.clientX - originX;
-    const dy = e.clientY - originY;
-    const dist = Math.hypot(dx, dy);
-    if (first) {
-      // A thumb that lands away from the middle is a run, not a flick.
-      flickArmed = dist / radius <= TOUCH.flickCentre;
-      leftCentreAt = performance.now();
-      prevFrac = dist / radius;
-      prevAt = leftCentreAt;
-    } else {
-      checkFlick(dx, dy, dist, performance.now());
+  const endRight = (e) => {
+    if (e.pointerId !== rightId) return;
+    clearTimeout(rightChargeTimer);
+    const now = performance.now();
+    const facing = input.getFacing ? input.getFacing() : 1;
+    if (rightCharging) {
+      rightCharging = false;
+      rightStick.classList.remove('charging');
+      input._touchAttack = false;
+      input.sync();
+      flashHint(rightHint, 'RELEASE!', true);
+    } else if (!rightFired && rightSamples.length > 0) {
+      // Check if user did a quick flick (including flick-back Trickster or a short tap-flick)
+      let peak = rightSamples[0];
+      for (const s of rightSamples) if (s.r > peak.r) peak = s;
+      if (detectHalfCircle(rightSamples, facing)) {
+        input.queueAttack('halfcircle');
+        flashHint(rightHint, 'STINGER!', true);
+      } else if (peak.r >= 0.35 && now - rightDownAt < 320) {
+        const intent = classifyFlick(peak.nx, peak.ny, facing);
+        input.queueAttack(intent);
+        flashHint(rightHint, hintForIntent(intent), true);
+      } else if (now - rightDownAt < 220) {
+        // Gentle tap on right stick = forward swipe (forgiving for kids)
+        input.queueAttack('forward');
+        flashHint(rightHint, 'SWIPE', true);
+      }
+      input.sync();
     }
-    const clamp = dist > radius ? radius / dist : 1;
-    const kx = dx * clamp;
-    const ky = dy * clamp;
-    knob.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
-    const result = gaitFromStick(kx, ky, radius, input._stickGait);
-    input._stickGait = result.gait;
-    input._touchAxis = result.crouch ? 0 : axisFromStick(kx, radius, input._touchAxis !== 0);
-    input._touchMoveX = result.moveX;
-    input._touchGait = result.gait;
-    input._touchCrouch = result.crouch;
-    input._touchActive = true;
-    input.sync();
+    rightId = null;
+    rightOrigin = null;
+    rightSamples = [];
+    rightStick.classList.remove('active', 'charging');
+    setKnob(rightKnob, 0, 0);
+    resetRightPos();
   };
-
-  const startStick = (e) => {
-    if (stickId !== null) return;
-    if (e.pointerId === jumpId || e.pointerId === attackId) return;
-    stickId = e.pointerId;
-    const rect = base.getBoundingClientRect();
-    originX = rect.left + rect.width / 2;
-    originY = rect.top + rect.height / 2;
-    stick.classList.add('active');
-    try { stick.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
-    setStickFromEvent(e, true);
-  };
-
-  const moveStick = (e) => {
-    if (e.pointerId !== stickId) return;
-    setStickFromEvent(e);
-  };
-
-  const endStick = (e) => {
-    if (e.pointerId !== stickId) return;
-    stickId = null;
-    stick.classList.remove('active');
-    resetKnob();
-  };
-
-  stick.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    startStick(e);
-  });
-  stick.addEventListener('pointermove', (e) => {
-    e.preventDefault();
-    moveStick(e);
-  });
-  stick.addEventListener('pointerup', endStick);
-  stick.addEventListener('pointercancel', endStick);
-  stick.addEventListener('lostpointercapture', endStick);
-
-  const startJump = (e) => {
-    if (jumpId !== null) return;
-    if (e.pointerId === stickId || e.pointerId === attackId) return;
-    e.preventDefault();
-    jumpId = e.pointerId;
-    jumpBtn.classList.add('active');
-    input._touchJump = true;
-    input.queueJump();
-    input.sync();
-    try { jumpBtn.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
-  };
-
-  const endJump = (e) => {
-    if (e.pointerId !== jumpId) return;
-    jumpId = null;
-    jumpBtn.classList.remove('active');
-    input._touchJump = false;
-    input.sync();
-  };
-
-  jumpBtn.addEventListener('pointerdown', startJump);
-  jumpBtn.addEventListener('pointerup', endJump);
-  jumpBtn.addEventListener('pointercancel', endJump);
-  jumpBtn.addEventListener('lostpointercapture', endJump);
-
-  const startAttack = (e) => {
-    if (attackId !== null) return;
-    if (e.pointerId === stickId || e.pointerId === jumpId) return;
-    e.preventDefault();
-    attackId = e.pointerId;
-    attackBtn.classList.add('active');
-    input._touchAttack = true;
-    input.queueAttack();
-    input.sync();
-    try { attackBtn.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
-  };
-  const endAttack = (e) => {
-    if (e.pointerId !== attackId) return;
-    attackId = null;
-    attackBtn.classList.remove('active');
-    input._touchAttack = false;
-    input.sync();
-  };
-  attackBtn.addEventListener('pointerdown', startAttack);
-  attackBtn.addEventListener('pointerup', endAttack);
-  attackBtn.addEventListener('pointercancel', endAttack);
-  attackBtn.addEventListener('lostpointercapture', endAttack);
+  rightZone.addEventListener('pointerup', endRight);
+  rightZone.addEventListener('pointercancel', endRight);
+  rightZone.addEventListener('lostpointercapture', endRight);
 
   const showTouch = () => ui.classList.remove('kb');
-  const hideTouch = () => ui.classList.add('kb');
+  const hideTouch = () => { if (!ui.classList.contains('demo-sticks')) ui.classList.add('kb'); };
   window.addEventListener('touchstart', showTouch, { passive: true });
   window.addEventListener('keydown', hideTouch, { passive: true });
+
+  // Clean demo/test API so automated demos can show live twin-stick movements and drive real inputs
+  window.__twinStick = {
+    setDemoMode(on) {
+      ui.classList.toggle('demo-sticks', !!on);
+      if (on) ui.classList.remove('kb');
+    },
+    setLeft(nx, ny, active, hintText) {
+      leftStick.classList.toggle('active', !!active);
+      setKnob(leftKnob, nx, ny);
+      if (hintText !== undefined) flashHint(leftHint, hintText, false);
+      if (!active) {
+        input._touchActive = false;
+        input._touchMoveX = 0;
+        input._touchGait = 'idle';
+        input._touchCrouch = false;
+        input._touchAxis = 0;
+        input._touchJump = false;
+        input._stickGait = 'idle';
+        input.sync();
+        return;
+      }
+      const res = gaitFromStick(nx * R, ny * R, R, input._stickGait);
+      input._stickGait = res.gait;
+      input._touchActive = true;
+      input._touchMoveX = res.moveX;
+      input._touchGait = res.gait;
+      input._touchCrouch = res.crouch;
+      input._touchAxis = res.axis;
+      input.sync();
+    },
+    leftJump() {
+      leftStick.classList.add('active');
+      setKnob(leftKnob, 0, -0.95);
+      flashHint(leftHint, 'JUMP', false);
+      input._touchJump = true;
+      input.queueJump();
+      input.sync();
+    },
+    leftJumpRelease() {
+      input._touchJump = false;
+      input.sync();
+    },
+    leftRoll(dir) {
+      leftStick.classList.add('active');
+      setKnob(leftKnob, dir > 0 ? 0.95 : -0.95, 0);
+      flashHint(leftHint, 'ROLL', false);
+      input.queueDodge(dir);
+      input.sync();
+    },
+    setRight(nx, ny, active, charging, hintText) {
+      rightStick.classList.toggle('active', !!active);
+      rightStick.classList.toggle('charging', !!charging);
+      setKnob(rightKnob, nx, ny);
+      if (hintText !== undefined) flashHint(rightHint, hintText, true);
+    },
+    rightFlick(intent, nx, ny, hintText) {
+      rightStick.classList.add('active');
+      setKnob(rightKnob, nx, ny);
+      flashHint(rightHint, hintText || hintForIntent(intent), true);
+      input.queueAttack(intent);
+      input.sync();
+    },
+    rightChargeStart(nx = 0.85, ny = 0) {
+      rightStick.classList.add('active', 'charging');
+      setKnob(rightKnob, nx, ny);
+      flashHint(rightHint, 'CHARGE', true);
+      input._touchAttack = true;
+      input.queueAttack('charge');
+      input.sync();
+    },
+    rightChargeRelease() {
+      rightStick.classList.remove('active', 'charging');
+      setKnob(rightKnob, 0, 0);
+      flashHint(rightHint, 'RELEASE!', true);
+      input._touchAttack = false;
+      input.sync();
+    },
+  };
 }
