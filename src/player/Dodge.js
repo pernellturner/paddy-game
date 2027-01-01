@@ -125,7 +125,7 @@ export class Dodge {
     this.ghostT -= dt * 1000;
     if (this.ghostT <= 0 && u < 0.9) {
       this.ghostT = DODGE.ghostEvery;
-      afterimage(this.scene, this.p.rig || this.p.view, this.kind === 'backspring' ? 0xd4f2ff : 0xbfe8ff, 0.38, 140);
+      // Frozen afterimages disabled so Paddy never leaves translucent ghost duplicates
     }
     if (u >= 1) {
       dust(this.scene, this.p.sprite.x, this.p.sprite.y, -this.dir, this.kind === 'backspring' ? 4 : 3);

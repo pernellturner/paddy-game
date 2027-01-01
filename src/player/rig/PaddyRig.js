@@ -219,7 +219,7 @@ export class PaddyRig {
     for (const [name, j] of Object.entries(meta.legs)) this.legs[name] = new LegInfo(name, j);
 
     this.root = scene.add.container(0, 0);
-    this.root.setDepth(12);
+    this.root.setDepth(25);
 
     const piece = (name) => {
       const f = meta.frames[name];

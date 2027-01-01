@@ -159,7 +159,7 @@ const VENICE = {
   cellH: 254,
   footX: 143,
   footY: 245,
-  stride: 138,     // game px of ground covered by one full gallop cycle
+  stride: 152,     // game px of ground covered by one full gallop cycle
   onAt: 0.66,      // switch puppet -> drawings above this run amount
   offAt: 0.5,      // ...and back below this
   fade: 0.012,     // seconds for the cross-fade
@@ -276,27 +276,27 @@ const VCOMBO = {
   // Ground & air moves play anticipation fast (0-1), snappy 2-frame smear strike (2-3),
   // held follow-through (4-5), then recovery (6-7) if unchained.
   moves: {
-    swipe1: { tex: 'paddyComboSwipe', prefix: 'cs', frames: 15, cuts: [[27,0],[54,1],[81,2],[107,3],[126,4],[144,5],[162,6],[180,7],[199,8],[224,9],[249,10],[274,11],[300,12],[325,13],[99999,14]] },
-    swipe2: { tex: 'paddyComboRake', prefix: 'cr', frames: 15, cuts: [[27,0],[54,1],[81,2],[107,3],[126,4],[144,5],[162,6],[180,7],[199,8],[224,9],[249,10],[274,11],[300,12],[325,13],[99999,14]] },
-    swipe3: { tex: 'paddyComboPounce', prefix: 'cp', frames: 15, cuts: [[34,0],[68,1],[101,2],[135,3],[158,4],[181,5],[204,6],[227,7],[250,8],[281,9],[313,10],[345,11],[377,12],[408,13],[99999,14]] },
-    air1: { tex: 'paddyDmcAerialRave', prefix: 'da', frames: 23, cuts: [[51,0],[102,1],[136,2],[184,3],[232,4],[99999,5]] },
-    air2: { tex: 'paddyDmcAerialRave', prefix: 'da', frames: 23, cuts: [[51,6],[102,7],[136,8],[184,9],[232,10],[99999,11]] },
-    air3_rave: { tex: 'paddyDmcAerialRave', prefix: 'da', frames: 23, cuts: [[51,12],[102,13],[136,14],[184,15],[232,16],[99999,17]] },
-    air4_rave: { tex: 'paddyDmcAerialRave', prefix: 'da', frames: 23, cuts: [[51,17],[102,18],[136,19],[184,20],[232,21],[99999,22]] },
-    tailflip: { tex: 'paddyTailFlip', prefix: 'ct', frames: 15, cuts: [[25,0],[49,1],[74,2],[98,3],[115,4],[132,5],[148,6],[165,7],[182,8],[205,9],[228,10],[251,11],[274,12],[297,13],[99999,14]] },
-    zoomies: { tex: 'paddyZoomies', prefix: 'cz', frames: 15, cuts: [[55,0],[109,1],[164,2],[218,3],[255,4],[292,5],[329,6],[366,7],[403,8],[454,9],[505,10],[556,11],[608,12],[659,13],[99999,14]] },
-    megaClaw: { tex: 'paddyPowerStrike', prefix: 'cm', frames: 15, cuts: [[41,0],[83,1],[124,2],[166,3],[194,4],[222,5],[250,6],[278,7],[306,8],[345,9],[384,10],[423,11],[462,12],[501,13],[99999,14]] },
-    megaClawPartial: { tex: 'paddyPowerStrike', prefix: 'cm', frames: 15, cuts: [[41,0],[83,1],[124,2],[166,3],[194,4],[222,5],[250,6],[278,7],[306,8],[345,9],[384,10],[423,11],[462,12],[501,13],[99999,14]] },
-    dmc_stinger: { tex: 'paddyDmcStinger', prefix: 'ds', frames: 15, cuts: [[41,0],[83,1],[124,2],[166,3],[194,4],[222,5],[250,6],[278,7],[306,8],[345,9],[384,10],[423,11],[462,12],[501,13],[99999,14]] },
-    dmc_trickster: { tex: 'paddyDmcTrickster', prefix: 'dk', frames: 15, cuts: [[41,0],[83,1],[124,2],[166,3],[194,4],[222,5],[250,6],[278,7],[306,8],[345,9],[384,10],[423,11],[462,12],[501,13],[99999,14]] },
-    lunge_slam: { tex: 'paddyLungeSlam', prefix: 'cl', frames: 15, cuts: [[41,0],[81,1],[122,2],[163,3],[190,4],[218,5],[246,6],[273,7],[301,8],[339,9],[377,10],[415,11],[454,12],[492,13],[99999,14]] },
-    million: { tex: 'paddyDmcMillion', prefix: 'dm', frames: 15, cuts: [[52,0],[104,1],[157,2],[209,3],[244,4],[280,5],[315,6],[350,7],[386,8],[435,9],[484,10],[533,11],[582,12],[631,13],[99999,14]] },
-    million_finisher: { tex: 'paddyDmcMillion', prefix: 'dm', frames: 15, cuts: [[30,0],[60,1],[90,2],[120,3],[140,4],[160,5],[181,6],[201,7],[221,8],[249,9],[278,10],[306,11],[334,12],[362,13],[99999,14]] },
-    hightime: { tex: 'paddyDmcHighTime', prefix: 'dh', frames: 15, cuts: [[32,0],[64,1],[97,2],[129,3],[151,4],[173,5],[195,6],[216,7],[238,8],[269,9],[299,10],[329,11],[359,12],[390,13],[99999,14]] },
-    roundtrip: { tex: 'paddyDmcRoundTrip', prefix: 'dr', frames: 19, cuts: [[36,0],[72,1],[109,2],[145,3],[181,4],[205,5],[230,6],[255,7],[279,8],[304,9],[328,10],[362,11],[396,12],[430,13],[464,14],[498,15],[532,16],[566,17],[99999,18]] },
-    clawwave: { tex: 'paddyDmcClawWave', prefix: 'dw', frames: 15, cuts: [[31,0],[61,1],[92,2],[123,3],[144,4],[164,5],[185,6],[206,7],[227,8],[256,9],[285,10],[313,11],[342,12],[371,13],[99999,14]] },
-    meteor: { tex: 'paddyDmcMeteor', prefix: 'dp', frames: 15, cuts: [[53,0],[105,1],[141,2],[176,3],[212,4],[261,5],[311,6],[99999,7]] },
-    meteor_burst: { tex: 'paddyDmcMeteor', prefix: 'dp', frames: 15, cuts: [[49,8],[97,9],[130,10],[163,11],[209,12],[254,13],[99999,14]] },
+    swipe1: { tex: 'paddyComboSwipe', prefix: 'cs', frames: 8, cuts: [[48,0],[96,1],[136,2],[176,3],[224,4],[272,5],[315,6],[99999,7]] },
+    swipe2: { tex: 'paddyComboRake', prefix: 'cr', frames: 8, cuts: [[48,0],[96,1],[136,2],[176,3],[224,4],[272,5],[315,6],[99999,7]] },
+    swipe3: { tex: 'paddyComboPounce', prefix: 'cp', frames: 8, cuts: [[62,0],[124,1],[176,2],[228,3],[290,4],[350,5],[405,6],[99999,7]] },
+    air1: { tex: 'paddyDmcAerialRave', prefix: 'da', frames: 8, cuts: [[65,0],[145,1],[225,2],[99999,3]] },
+    air2: { tex: 'paddyDmcAerialRave', prefix: 'da', frames: 8, cuts: [[65,4],[145,5],[225,6],[99999,7]] },
+    air3_rave: { tex: 'paddyDmcAerialRave', prefix: 'da', frames: 8, cuts: [[65,0],[145,1],[225,2],[99999,3]] },
+    air4_rave: { tex: 'paddyDmcAerialRave', prefix: 'da', frames: 8, cuts: [[65,4],[145,5],[225,6],[99999,7]] },
+    tailflip: { tex: 'paddyTailFlip', prefix: 'ct', frames: 8, cuts: [[46,0],[92,1],[135,2],[178,3],[225,4],[270,5],[305,6],[99999,7]] },
+    zoomies: { tex: 'paddyZoomies', prefix: 'cz', frames: 8, cuts: [[95,0],[190,1],[275,2],[360,3],[455,4],[550,5],[640,6],[99999,7]] },
+    megaClaw: { tex: 'paddyPowerStrike', prefix: 'cm', frames: 8, cuts: [[75,0],[150,1],[215,2],[280,3],[355,4],[430,5],[495,6],[99999,7]] },
+    megaClawPartial: { tex: 'paddyPowerStrike', prefix: 'cm', frames: 8, cuts: [[75,0],[150,1],[215,2],[280,3],[355,4],[430,5],[495,6],[99999,7]] },
+    dmc_stinger: { tex: 'paddyDmcStinger', prefix: 'ds', frames: 8, cuts: [[70,0],[145,1],[210,2],[275,3],[345,4],[415,5],[485,6],[99999,7]] },
+    dmc_trickster: { tex: 'paddyDmcTrickster', prefix: 'dk', frames: 8, cuts: [[72,0],[145,1],[212,2],[280,3],[355,4],[430,5],[495,6],[99999,7]] },
+    lunge_slam: { tex: 'paddyLungeSlam', prefix: 'cl', frames: 8, cuts: [[72,0],[145,1],[212,2],[280,3],[355,4],[425,5],[485,6],[99999,7]] },
+    million: { tex: 'paddyDmcMillion', prefix: 'dm', frames: 8, cuts: [[95,0],[190,1],[275,2],[360,3],[455,4],[550,5],[630,6],[99999,7]] },
+    million_finisher: { tex: 'paddyDmcMillion', prefix: 'dm', frames: 8, cuts: [[55,0],[110,1],[160,2],[210,3],[265,4],[320,5],[365,6],[99999,7]] },
+    hightime: { tex: 'paddyDmcHighTime', prefix: 'dh', frames: 8, cuts: [[58,0],[116,1],[168,2],[220,3],[280,4],[340,5],[390,6],[99999,7]] },
+    roundtrip: { tex: 'paddyDmcRoundTrip', prefix: 'dr', frames: 10, cuts: [[65,0],[130,1],[195,2],[255,3],[315,4],[375,5],[435,6],[495,7],[555,8],[99999,9]] },
+    clawwave: { tex: 'paddyDmcClawWave', prefix: 'dw', frames: 7, cuts: [[45,0],[90,1],[235,2],[365,3],[430,4],[475,5],[99999,6]] },
+    meteor: { tex: 'paddyDmcMeteor', prefix: 'dp', frames: 8, cuts: [[85,0],[170,1],[255,2],[99999,3]] },
+    meteor_burst: { tex: 'paddyDmcMeteor', prefix: 'dp', frames: 8, cuts: [[85,4],[170,5],[255,6],[99999,7]] },
   },
 };
 
@@ -355,7 +355,7 @@ export class Animator {
     }
     this.vg = scene.add.image(0, 0, 'paddyVenice', 'vg0');
     this.vg.setOrigin(VENICE.footX / VENICE.cellW, VENICE.footY / VENICE.cellH);
-    this.vg.setDepth(12.1);
+    this.vg.setDepth(25.1);
     this.vg.setVisible(false);
     this.vgOn = false;
     this.vgW = 0;       // 0 = puppet only, 1 = drawings only
@@ -379,7 +379,7 @@ export class Animator {
     // over quickly so the two pictures don't sit on top of each other
     // on/off with a gap between the two so the drawings don't flicker
     const gm = running ? this.g * this.moving : 0;
-    const fastSlide = running && Math.abs(st.vx) > 105;
+    const fastSlide = running && Math.abs(st.vx) > 215;
     if (!this.vgOn && (gm > VENICE.onAt || fastSlide)) this.vgOn = true;
     if (this.vgOn && ((!fastSlide && gm < VENICE.offAt) || !running)) this.vgOn = false;
     // quick straight cross-fade (under one frame) so the puppet and the
@@ -422,8 +422,8 @@ export class Animator {
     this.vgLift = lift * Math.abs(rig.root.scaleY);
     img.setPosition(st.x, st.y - this.vgLift);
     img.setRotation((-pitch * face * Math.PI) / 180);
-    // follow the puppet's size, squash and turn-around squeeze
-    img.setScale(rig.root.scaleX, rig.root.scaleY);
+    // match PaddyRig's exact canonical 138px standing/walking height (138/143 = 0.965)
+    img.setScale(rig.root.scaleX * 0.965, rig.root.scaleY * 0.965);
     img.setAlpha(w * rig.root.alpha);
     rig.root.setAlpha(1 - w);
   }
@@ -439,7 +439,7 @@ export class Animator {
     }
     this.vj = scene.add.image(0, 0, 'paddyVeniceJump', 'vj0');
     this.vj.setOrigin(VJUMP.footX / VJUMP.cellW, VJUMP.footY / VJUMP.cellH);
-    this.vj.setDepth(12.2);
+    this.vj.setDepth(25.2);
     this.vj.setVisible(false);
     this.vjFloor = true;
     this.vjAirT = 0;
@@ -526,7 +526,7 @@ export class Animator {
     img.setVisible(true);
     img.setRotation(0);
     img.setPosition(st.x, st.y);
-    img.setScale(rig.root.scaleX * 1.1626, rig.root.scaleY * 1.1626);
+    img.setScale(rig.root.scaleX * 1.1086, rig.root.scaleY * 1.1086);
     const w = this.vjW;
     const base = rig.root.alpha; // puppet alpha left by the gallop drawings (1 unless galloping)
     img.setAlpha(w * (galOn ? 1 : base));
@@ -547,7 +547,7 @@ export class Animator {
     }
     this.vs = scene.add.image(0, 0, 'paddyVeniceSwipe', 'vs0');
     this.vs.setOrigin(VSWIPE.footX / VSWIPE.cellW, VSWIPE.footY / VSWIPE.cellH);
-    this.vs.setDepth(12.3);
+    this.vs.setDepth(25.3);
     this.vs.setVisible(false);
     this.vsOn = false;
     this.vsIdx = -1;
@@ -608,7 +608,7 @@ export class Animator {
         }
         const img = scene.add.image(0, 0, spec.tex, spec.prefix + '0');
         img.setOrigin(VCOMBO.footX / VCOMBO.cellW, VCOMBO.footY / VCOMBO.cellH);
-        img.setDepth(12.5);
+        img.setDepth(25.5);
         img.setVisible(false);
         made[spec.tex] = { img, prefix: spec.prefix, idx: -1 };
       }
@@ -623,7 +623,7 @@ export class Animator {
       }
       const img = scene.add.image(0, 0, 'paddyPowerCharge', 'cc0');
       img.setOrigin(VCOMBO.footX / VCOMBO.cellW, VCOMBO.footY / VCOMBO.cellH);
-      img.setDepth(12.5);
+      img.setDepth(25.5);
       img.setVisible(false);
       this.vcCharge = { img, prefix: 'cc', idx: -1 };
       made.paddyPowerCharge = this.vcCharge;
@@ -637,7 +637,7 @@ export class Animator {
       }
       const img = scene.add.image(0, 0, 'paddyBackspring', 'cb0');
       img.setOrigin(VCOMBO.footX / VCOMBO.cellW, VCOMBO.footY / VCOMBO.cellH);
-      img.setDepth(12.5);
+      img.setDepth(25.5);
       img.setVisible(false);
       this.vcBack = { img, prefix: 'cb', idx: -1 };
       made.paddyBackspring = this.vcBack;
@@ -651,7 +651,7 @@ export class Animator {
       }
       const img = scene.add.image(0, 0, 'paddyDmcAirHike', 'ah0');
       img.setOrigin(VCOMBO.footX / VCOMBO.cellW, VCOMBO.footY / VCOMBO.cellH);
-      img.setDepth(12.5);
+      img.setDepth(25.5);
       img.setVisible(false);
       this.vcAirHike = { img, prefix: 'ah', idx: -1 };
       made.paddyDmcAirHike = this.vcAirHike;
@@ -665,7 +665,7 @@ export class Animator {
       }
       const img = scene.add.image(0, 0, 'paddyDmcAcrobat', 'ac0');
       img.setOrigin(VCOMBO.footX / VCOMBO.cellW, VCOMBO.footY / VCOMBO.cellH);
-      img.setDepth(12.5);
+      img.setDepth(25.5);
       img.setVisible(false);
       this.vcAcro = { img, prefix: 'ac', idx: -1 };
       made.paddyDmcAcrobat = this.vcAcro;
@@ -679,7 +679,7 @@ export class Animator {
       }
       const img = scene.add.image(0, 0, sheet.tex, POLISH.index[sheet.tex][0].name);
       img.setOrigin(VCOMBO.footX / VCOMBO.cellW, VCOMBO.footY / VCOMBO.cellH);
-      img.setDepth(12.5).setVisible(false);
+      img.setDepth(25.5).setVisible(false);
       const item = { img, prefix: 'pp', idx: -1, tex: sheet.tex };
       made['polish' + i] = item;
       return item;
@@ -689,16 +689,10 @@ export class Animator {
   }
 
 
-  // Play key poses with a short interpolated in-between between them, so a slowed
-  // move stays fluid. In-betweens for consecutive keys sit at base+key.
-  _ibSeq(u, keys, base) {
-    const seq = [];
-    for (let i = 0; i < keys.length; i++) {
-      seq.push(keys[i] * 2);
-      if (i < keys.length - 1) seq.push(keys[i] * 2 + 1);
-    }
-    const idx = Math.min(seq.length - 1, Math.floor(Math.min(0.999, Math.max(0, u)) * seq.length));
-    return seq[idx];
+  // Play clean drawn key poses directly (zero optical-flow warping).
+  _ibSeq(u, keys) {
+    const idx = Math.min(keys.length - 1, Math.floor(Math.min(0.999, Math.max(0, u)) * keys.length));
+    return keys[idx];
   }
 
   _vcombo(dt, st, mode) {
@@ -727,8 +721,9 @@ export class Animator {
     if (c.state === 'charge' && this.vcCharge) {
       for (const o of this.vcImgs) if (o.img !== this.vcCharge.img) o.img.setVisible(false);
       const stage = c.chargeStage || 0;
-      // A clearly drawn raised-paw charge pose for as long as Swipe is held.
-      const chargeIdx = Math.floor(c.chargeTime / 80) % 8;
+      // Low coiled crouch charge pose (frames 0, 1, 2) so he clearly crouches while holding.
+      const crouchSeq = [0, 1, 2, 1];
+      const chargeIdx = crouchSeq[Math.floor(c.chargeTime / 110) % crouchSeq.length];
       if (this.vcCharge.idx !== chargeIdx || this.vcCharge.img.texture.key !== 'paddyPowerCharge') {
         this.vcCharge.img.setTexture('paddyPowerCharge', 'cc' + chargeIdx);
         this.vcCharge.idx = chargeIdx;
@@ -813,11 +808,11 @@ export class Animator {
       }
     }
 
-    // 3. DMC Air Hike double-jump glow-ring flip
-    if (!st.onFloor && !mode.startsWith('act:') && mode !== 'roll' && this.vcAirHike && st.airHikeT >= 0 && st.airHikeT < 0.72) {
+    // 3. DMC Air Hike double-jump tucked front-flip (8 clean drawn frames)
+    if (!st.onFloor && !mode.startsWith('act:') && mode !== 'roll' && this.vcAirHike && st.airHikeT >= 0 && st.airHikeT < 0.56) {
       for (const o of this.vcImgs) if (o.img !== this.vcAirHike.img) o.img.setVisible(false);
-      const u = Math.min(0.999, st.airHikeT / 0.72);
-      const idx = this._ibSeq(u, [0,1,2,3,4,5,6,7], 8);
+      const u = Math.min(0.999, st.airHikeT / 0.56);
+      const idx = this._ibSeq(u, [0,1,2,3,4,5,6,7]);
       if (idx !== this.vcAirHike.idx) { this.vcAirHike.img.setFrame('ah' + idx); this.vcAirHike.idx = idx; }
       this.vcAirHike.img.setVisible(true).setAlpha(1).setRotation(0).setPosition(st.x, st.y).setScale(MOVE.spriteScale * (st.facing < 0 ? -1 : 1), MOVE.spriteScale);
       rig.ghostSource = this.vcAirHike.img;
@@ -1364,14 +1359,12 @@ export class Animator {
     if (this.turnT < 1) {
       this.turnSeenT = this.t;
       const before = this.turnT;
-      this.turnT = Math.min(1, this.turnT + dt / 0.13);
+      this.turnT = Math.min(1, this.turnT + dt / 0.06);
       const t = this.turnT;
-      // squeeze to about half width (never a paper-thin sliver), swap sides,
-      // and spring back out
-      const fv = Math.cos(Math.PI * t);
-      flip = this.turnFrom * Math.sign(fv || 1) * (0.42 + 0.58 * Math.pow(Math.abs(fv), 1.4));
-      headFlip = t > 0.22 && t < 0.5;
-      turnSquash = Math.sin(Math.PI * t);
+      // Crisp 2D action turn: keep constant body size (within +-3%), never squash into a thin sliver
+      flip = t < 0.5 ? this.turnFrom : this.visFacing;
+      headFlip = false;
+      turnSquash = 0;
       if (before < 0.5 && t >= 0.5) {
         this.eventT = this.t;
         this._plantAll(st.x, this.visFacing);
@@ -1652,8 +1645,12 @@ export class Animator {
     }
   }
 
-  // Ease the last move drawing into the approved idle, walk or air animation.
+  // Clean one-frame transitions with zero semi-transparent ghosting or frozen duplicates.
   _settleVisual(dt, st, vcUsed) {
+    if (this.returnFade) this.returnFade.setVisible(false);
+    this.returnFrom = null;
+    this.returnT = 1;
+    return;
     if (vcUsed) {
       if (this.returnFade) this.returnFade.setVisible(false);
       this.returnT = 1;
@@ -1778,15 +1775,8 @@ export class Animator {
       const push = t < 0.05 ? 1 : 1 - smooth01((t - 0.05) / 0.11);
       P = mix(P, AIR.push, push * 0.9);
     }
-    // double jump: a little front flip
-    if (st.djAge !== null && st.djAge < 0.36) {
-      const u = st.djAge / 0.36;
-      const w = Math.sin(Math.PI * Math.min(1, u * 1.15));
-      P = mix(P, AIR.tuck, clamp(w * 1.3, 0, 1));
-      this.djSpin = Math.PI * 2 * smooth01(u);
-    } else {
-      this.djSpin = 0;
-    }
+    // double jump uses drawn tucked-flip frames (vcAirHike), never a static 360-deg rotation
+    this.djSpin = 0;
     return P;
   }
 }

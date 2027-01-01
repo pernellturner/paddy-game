@@ -472,9 +472,9 @@ export const MOVES = {
     label: 'Claw Wave',
     clawWave: true,
     frames: [
-      G("k_jump_00", 105, "windup"),
-      G("kt_swipe_g_03", 85, "strike"),
-      G("kt_swipe_g_04", 210, "recover"),
+      G("k_jump_00", 110, "windup"),
+      G("kt_swipe_g_03", 110, "strike"),
+      G("kt_swipe_g_04", 280, "recover"),
     ],
     lunge: 32,
     lungeOnStrike: true,

@@ -548,6 +548,23 @@ export class TestLevel extends Phaser.Scene {
 
   /** Keep grounded enemies visibly side-by-side with Paddy at paw's reach so hits stay 100% readable. */
   _separateEnemies(dt) {
+    // Always keep grounded enemies separated from each other so they never overlap
+    const minEnemyGap = 122;
+    for (let i = 0; i < this.enemies.length; i++) {
+      const a = this.enemies[i];
+      if (!a.alive || a.airborne || a.state === 'ko' || a.state === 'gone') continue;
+      for (let j = i + 1; j < this.enemies.length; j++) {
+        const b = this.enemies[j];
+        if (!b.alive || b.airborne || b.state === 'ko' || b.state === 'gone') continue;
+        const d = b.x - a.x;
+        if (Math.abs(d) < minEnemyGap) {
+          const sgn = d === 0 ? (i < j ? 1 : -1) : Math.sign(d);
+          const push = (minEnemyGap - Math.abs(d)) * 0.55;
+          a.x = Phaser.Math.Clamp(a.x - sgn * push, 50, WORLD.width - 50);
+          b.x = Phaser.Math.Clamp(b.x + sgn * push, 50, WORLD.width - 50);
+        }
+      }
+    }
     const P = this.paddy;
     if (P.dodge.active) return;
     if (P.combat.active && P.combat.move && P.combat.move.zigzag) return;
@@ -637,6 +654,7 @@ export class TestLevel extends Phaser.Scene {
     this._updateProjectiles(dt);
     this._separateEnemies(dt);
     this._resolveEnemyAttacks();
+    this._enforceLayers();
     this.meter.update(this.clock, dt);
     this._drawHitbox();
     this._log({});

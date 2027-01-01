@@ -419,7 +419,7 @@ export class Combat {
       if (this.ghostT <= 0) {
         this.ghostT = isMega ? 16 : (isZoom ? 22 : (this.move.dmc ? 34 : (isLunge ? 46 : (this.move.heavy ? 34 : 52))));
         const tint = isMega ? 0xffd75e : (isZoom ? 0xffeaa0 : 0xfff0c4);
-        afterimage(this.scene, this.p.rig || this.p.view, this.move.dmc ? 0xffe2a0 : tint, isMega ? 0.55 : (this.move.dmc ? 0.40 : (isLunge ? 0.34 : 0.30)), isMega ? 210 : (this.move.dmc ? 200 : (isLunge ? 170 : 125)));
+        // Frozen afterimages disabled so Paddy never leaves translucent ghost duplicates
       }
     }
   }

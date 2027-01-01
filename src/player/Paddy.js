@@ -73,7 +73,7 @@ export class Paddy {
     this.view = scene.add.image(x, y, 'paddy', 'k_spin_00');
     this.view.setOrigin(sprite.originX, sprite.originY);
     this.view.setScale(MOVE.spriteScale);
-    this.view.setDepth(12);
+    this.view.setDepth(25);
     // The old single picture is kept (hidden) for debug info only. What you
     // see is the puppet rig, posed every frame by the Animator.
     this.view.setVisible(false);
@@ -219,18 +219,14 @@ export class Paddy {
     this.squashUntil = 0;
     this.variableJump = true;
     if (isDouble) {
-      this.djUntil = 0;
+      this.acroPending = null;
+      this.airHikeAt = time;
+      this.djStart = time;
+      this.djUntil = this.djStart + this.djDuration;
+      this.djFromVy = this.sprite.body.velocity.y;
+      this.djToVy = velocity;
       this.variableJump = false; // second jump is a fixed, eased boost
-      this._prepareAcro('air', time, () => {
-        const now = this.now;
-        this.airHikeAt = now;
-        this.djStart = now;
-        this.djUntil = this.djStart + this.djDuration;
-        this.djFromVy = this.sprite.body.velocity.y;
-        this.djToVy = velocity;
-        this.variableJump = false;
-        this._puff();
-      });
+      this._puff();
     } else {
       this.djUntil = 0;
       this.sprite.body.setVelocityY(velocity);
